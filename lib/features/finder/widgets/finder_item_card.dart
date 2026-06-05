@@ -1,15 +1,12 @@
-
 import 'package:flutter/material.dart';
+
 import '../services/finder_service.dart';
 import 'finder_privacy_badge.dart';
 
 class FinderItemCard extends StatelessWidget {
   final PublicFoundItem item;
 
-  const FinderItemCard({
-    super.key,
-    required this.item,
-  });
+  const FinderItemCard({super.key, required this.item});
 
   @override
   Widget build(BuildContext context) {
@@ -18,10 +15,7 @@ class FinderItemCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF1B2A49),
-            Color(0xFF2F6BFF),
-          ],
+          colors: [Color(0xFF1B2A49), Color(0xFF2F6BFF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -48,8 +42,7 @@ class FinderItemCard extends StatelessWidget {
                         child: Image.network(
                           item.imageUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const Icon(
+                          errorBuilder: (_, _, _) => const Icon(
                             Icons.pets,
                             color: Colors.white,
                             size: 36,
@@ -68,8 +61,7 @@ class FinderItemCard extends StatelessWidget {
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       'YOU FOUND',
