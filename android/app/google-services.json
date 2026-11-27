@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "477126136938",
+    "project_id": "foundly-mobile",
+    "storage_bucket": "foundly-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:477126136938:android:74e6b66e21631fd7c3a613",
+        "android_client_info": {
+          "package_name": "com.example.foundly"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "477126136938-0n34pmipl4mv2ljb69omdh63b1mk4c8o.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBbNG00aV04gilcuvVrA2LvJ5cBG311t4I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "477126136938-0n34pmipl4mv2ljb69omdh63b1mk4c8o.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
