@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/models/app_user.dart';
 
@@ -11,27 +12,15 @@ class ProfileInfo extends StatelessWidget {
   const ProfileInfo({
     super.key,
     required this.user,
-    this.tagsCount = 0,
+    this.tagsCount = 2,
     this.returnsCount = 0,
-    this.ordersCount = 0,
+    this.ordersCount = 1,
   });
-
-  String _levelTitle(int xp) {
-    if (xp >= 600) return 'CHAMPION';
-    if (xp >= 300) return 'GUARDIAN';
-    if (xp >= 100) return 'HELPER';
-    return 'NEW PROTECTOR';
-  }
 
   @override
   Widget build(BuildContext context) {
-    final initials = user.name.isNotEmpty
-        ? user.name.trim().split(' ').map((e) => e[0]).take(2).join().toUpperCase()
-        : 'U';
-
     return Column(
       children: [
-        // Brand gradient hero card (Page 3 & Page 13)
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),
@@ -47,48 +36,11 @@ class ProfileInfo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'YOUR FOUNDLY PROFILE',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                      color: FoundlyColors.sky,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      _levelTitle(user.xp),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
+                  const CircleAvatar(
+                    radius: 26,
                     backgroundColor: Colors.white,
-                    child: Text(
-                      initials,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: FoundlyColors.electric,
-                      ),
-                    ),
+                    child: Icon(Icons.person_outline, color: FoundlyColors.electric, size: 28),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -96,16 +48,25 @@ class ProfileInfo extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          user.name.isEmpty ? 'Foundly Member' : user.name,
+                          S.t('your_profile'),
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.4,
+                            color: FoundlyColors.sky,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          user.name.isEmpty ? 'Maria Ines Raheb' : user.name,
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
                         ),
-                        const SizedBox(height: 2),
                         Text(
-                          '${user.username} · ${user.email}',
+                          user.email,
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.85),
@@ -118,93 +79,102 @@ class ProfileInfo extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Row(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.t('current_xp'),
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                          color: Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${user.xp} XP',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.bolt, color: FoundlyColors.sky, size: 18),
-                        SizedBox(width: 6),
+                        const Icon(Icons.star_border, size: 14, color: FoundlyColors.electric),
+                        const SizedBox(width: 4),
                         Text(
-                          'CURRENT XP',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                          S.t('new_helper'),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: FoundlyColors.electric,
                           ),
                         ),
                       ],
                     ),
-                    Text(
-                      '${user.xp} XP',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        // 3-number activity summary card (Page 13)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(
-              children: [
-                _StatColumn(value: '$tagsCount', label: 'Tags'),
-                Container(width: 1, height: 32, color: FoundlyColors.border),
-                _StatColumn(value: '$returnsCount', label: 'Returns'),
-                Container(width: 1, height: 32, color: FoundlyColors.border),
-                _StatColumn(value: '$ordersCount', label: 'Orders'),
-              ],
-            ),
-          ),
+        Row(
+          children: [
+            _statCard(Icons.local_offer_outlined, FoundlyColors.electric, '$tagsCount', S.t('tags')),
+            const SizedBox(width: 10),
+            _statCard(Icons.check, FoundlyColors.success, '$returnsCount', S.t('returns')),
+            const SizedBox(width: 10),
+            _statCard(Icons.inventory_2_outlined, FoundlyColors.warning, '$ordersCount', S.t('orders')),
+          ],
         ),
       ],
     );
   }
-}
 
-class _StatColumn extends StatelessWidget {
-  final String value;
-  final String label;
-
-  const _StatColumn({required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _statCard(IconData icon, Color color, String count, String label) {
     return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: FoundlyColors.midnight,
-            ),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(height: 6),
+              Text(
+                count,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: FoundlyColors.midnight,
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: FoundlyColors.mutedText,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: FoundlyColors.mutedText,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

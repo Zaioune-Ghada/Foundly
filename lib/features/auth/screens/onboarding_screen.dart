@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/locale_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
@@ -16,7 +17,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1600), () {
+    Future.delayed(const Duration(milliseconds: 1800), () {
       if (!mounted) return;
       final isLoggedIn = AuthService.instance.currentUserId != null;
       context.go(isLoggedIn ? '/profile' : '/language');
@@ -26,28 +27,53 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 36),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset(
-                'assets/images/logo.png',
-                width: 220,
-                fit: BoxFit.contain,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Scan. Report. Reunite.',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: FoundlyColors.mutedText,
-                ),
-              ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFD9ECFF),
+              Color(0xFFF4F8FE),
+              Colors.white,
             ],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 32),
+            child: Column(
+              children: [
+                const Spacer(),
+                Image.asset(
+                  'assets/images/logo.png',
+                  width: 230,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  S.t('tagline'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: FoundlyColors.mutedText,
+                  ),
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: 96,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: const LinearProgressIndicator(
+                      value: 0.45,
+                      minHeight: 4,
+                      backgroundColor: FoundlyColors.border,
+                      color: FoundlyColors.electric,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -72,27 +98,32 @@ class LanguageScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 16),
-                  Center(
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      height: 54,
-                      fit: BoxFit.contain,
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: FoundlyColors.mist,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(Icons.language, color: FoundlyColors.electric, size: 22),
                     ),
                   ),
-                  const SizedBox(height: 28),
-                  const Text(
-                    'Choose your language',
-                    style: TextStyle(
+                  const SizedBox(height: 20),
+                  Text(
+                    S.t('choose_lang'),
+                    style: const TextStyle(
                       fontSize: 25,
                       fontWeight: FontWeight.w800,
                       color: FoundlyColors.midnight,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'You can change it anytime in Profile.',
-                    style: TextStyle(
+                  Text(
+                    S.t('change_anytime'),
+                    style: const TextStyle(
                       fontSize: 13,
                       color: FoundlyColors.mutedText,
                     ),
@@ -123,10 +154,16 @@ class LanguageScreen extends StatelessWidget {
                   ),
                   const Spacer(),
                   AppButton(
-                    label: 'Continue  >',
-                    onPressed: () => context.go('/login'),
+                    label: '${S.t('continue')}  >',
+                    onPressed: () {
+                      if (AuthService.instance.currentUserId != null) {
+                        context.go('/profile');
+                      } else {
+                        context.go('/login');
+                      }
+                    },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                 ],
               ),
             ),
@@ -160,7 +197,7 @@ class _LanguageOptionCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected ? FoundlyColors.mist : Colors.white,
+          color: selected ? FoundlyColors.mist.withValues(alpha: 0.65) : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: selected ? FoundlyColors.electric : FoundlyColors.border,
@@ -173,8 +210,9 @@ class _LanguageOptionCard extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: selected ? FoundlyColors.electric : FoundlyColors.ice,
+                color: selected ? FoundlyColors.mist : FoundlyColors.ice,
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: FoundlyColors.border),
               ),
               alignment: Alignment.center,
               child: Text(
@@ -182,7 +220,7 @@ class _LanguageOptionCard extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
-                  color: selected ? Colors.white : FoundlyColors.midnight,
+                  color: selected ? FoundlyColors.electric : FoundlyColors.midnight,
                 ),
               ),
             ),
@@ -194,7 +232,7 @@ class _LanguageOptionCard extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: FoundlyColors.midnight,
                     ),
@@ -202,7 +240,7 @@ class _LanguageOptionCard extends StatelessWidget {
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: FoundlyColors.mutedText,
                     ),
                   ),
@@ -210,8 +248,9 @@ class _LanguageOptionCard extends StatelessWidget {
               ),
             ),
             Icon(
-              selected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: selected ? FoundlyColors.electric : FoundlyColors.mutedText,
+              selected ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: selected ? FoundlyColors.electric : FoundlyColors.border,
+              size: 24,
             ),
           ],
         ),

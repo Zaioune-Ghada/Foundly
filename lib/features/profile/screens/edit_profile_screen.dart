@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../auth/services/auth_service.dart';
@@ -16,53 +18,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _usernameCtrl = TextEditingController();
-  bool _isLoading = true;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _loadCurrentProfile();
-  }
-
-  Future<void> _loadCurrentProfile() async {
-    final userId = AuthService.instance.currentUserId;
-    if (userId != null) {
-      final profile = await ProfileService.instance.getUserProfile(userId);
-      if (profile != null && mounted) {
-        _nameCtrl.text = profile.name;
-        _usernameCtrl.text = profile.username;
-      }
-    }
-    if (mounted) setState(() => _isLoading = false);
+    final user = AuthService.instance.currentUser;
+    _nameCtrl.text = user?.name ?? 'Maria Ines Raheb';
+    _usernameCtrl.text = user?.username ?? '@maria.r';
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final userId = AuthService.instance.currentUserId;
-    if (userId == null) return;
+    final userId = AuthService.instance.currentUserId ?? 'usr_demo_01';
 
     setState(() => _isSaving = true);
-    try {
-      await ProfileService.instance.updateProfile(
-        userId: userId,
-        name: _nameCtrl.text,
-        username: _usernameCtrl.text,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated')),
-        );
-        context.pop();
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to update profile')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
+    await ProfileService.instance.updateProfile(
+      userId: userId,
+      name: _nameCtrl.text,
+      username: _usernameCtrl.text,
+    );
+    if (mounted) {
+      setState(() => _isSaving = false);
+      context.pop();
     }
   }
 
@@ -76,37 +54,59 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit profile')),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Padding(
-              padding: const EdgeInsets.all(20),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: _nameCtrl,
-                      decoration: const InputDecoration(labelText: 'Full name'),
-                      validator: (v) => Validators.requiredField(v, 'Full name'),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _usernameCtrl,
-                      decoration: const InputDecoration(labelText: 'Username'),
-                      validator: Validators.username,
-                    ),
-                    const SizedBox(height: 24),
-                    AppButton(
-                      label: 'Save changes',
-                      isLoading: _isSaving,
-                      onPressed: _save,
-                    ),
-                  ],
-                ),
+      backgroundColor: FoundlyColors.ice,
+      appBar: AppBar(
+        backgroundColor: FoundlyColors.ice,
+        elevation: 0,
+        centerTitle: false,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 14, top: 8, bottom: 8),
+          child: InkWell(
+            onTap: () => context.pop(),
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: FoundlyColors.border),
               ),
+              child: const Icon(Icons.chevron_left, color: FoundlyColors.midnight),
             ),
+          ),
+        ),
+        title: Text(
+          S.t('edit_profile'),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: FoundlyColors.midnight),
+        ),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _nameCtrl,
+                decoration: InputDecoration(labelText: S.t('full_name')),
+                validator: (v) => Validators.requiredField(v, S.t('full_name')),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _usernameCtrl,
+                decoration: InputDecoration(labelText: S.t('username')),
+                validator: Validators.username,
+              ),
+              const SizedBox(height: 24),
+              AppButton(
+                label: S.t('save_changes'),
+                isLoading: _isSaving,
+                onPressed: _save,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

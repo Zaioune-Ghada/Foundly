@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/locale_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/models/app_user.dart';
@@ -12,141 +13,105 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userId = AuthService.instance.currentUserId;
-
-    if (userId == null) {
-      return const Scaffold(
-        body: Center(child: Text('Not authenticated')),
-      );
-    }
+    final userId = AuthService.instance.currentUserId ?? 'usr_demo_01';
 
     return StreamBuilder<AppUser?>(
       stream: ProfileService.instance.watchUserProfile(userId),
       builder: (context, snapshot) {
         final user = snapshot.data ??
-            AppUser(
-              id: userId,
-              name: AuthService.instance.currentUser?.name ?? 'Foundly Member',
-              username: '@member',
-              email: AuthService.instance.currentUser?.email ?? '',
+            AuthService.instance.currentUser ??
+            const AppUser(
+              id: 'usr_demo_01',
+              name: 'Maria Ines Raheb',
+              username: '@maria.r',
+              email: 'maria@ensia.edu.dz',
+              xp: 0,
             );
 
         return Scaffold(
           backgroundColor: FoundlyColors.ice,
           appBar: AppBar(
-            title: const Text('Profile'),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                tooltip: 'Edit profile',
-                onPressed: () => context.push('/profile/edit'),
-              ),
-            ],
-          ),
-          drawer: _FoundlyDrawer(user: user),
-          body: snapshot.connectionState == ConnectionState.waiting
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: const EdgeInsets.all(18),
-                  children: [
-                    ProfileInfo(user: user),
-                    const SizedBox(height: 18),
-                    const Padding(
-                      padding: EdgeInsetsDirectional.only(start: 4, bottom: 8),
-                      child: Text(
-                        'ACCOUNT & PREFERENCES',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.4,
-                          color: FoundlyColors.mutedText,
-                        ),
-                      ),
+            backgroundColor: FoundlyColors.ice,
+            elevation: 0,
+            centerTitle: false,
+            leading: Builder(
+              builder: (ctx) => Padding(
+                padding: const EdgeInsetsDirectional.only(start: 14, top: 8, bottom: 8),
+                child: InkWell(
+                  onTap: () => Scaffold.of(ctx).openDrawer(),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: FoundlyColors.border),
                     ),
-                    Card(
-                      child: Column(
-                        children: [
-                          _SettingsRow(
-                            icon: Icons.person_outline,
-                            title: 'Account',
-                            subtitle: 'Edit display name & username',
-                            onTap: () => context.push('/profile/edit'),
-                          ),
-                          const Divider(height: 1, color: FoundlyColors.border),
-                          _SettingsRow(
-                            icon: Icons.shield_outlined,
-                            title: 'Privacy & security',
-                            subtitle: 'Hide email & phone · Always on',
-                            trailingBadge: 'PROTECTED',
-                            onTap: () => _showPrivacySheet(context),
-                          ),
-                          const Divider(height: 1, color: FoundlyColors.border),
-                          _SettingsRow(
-                            icon: Icons.language,
-                            title: 'Language',
-                            subtitle: 'Arabic (RTL), Français, English',
-                            onTap: () => context.push('/language'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Card(
-                      child: _SettingsRow(
-                        icon: Icons.logout,
-                        iconColor: FoundlyColors.danger,
-                        titleColor: FoundlyColors.danger,
-                        title: 'Log out',
-                        subtitle: 'Sign out of your Foundly account',
-                        onTap: () async {
-                          await AuthService.instance.signOut();
-                          if (context.mounted) context.go('/login');
-                        },
-                      ),
-                    ),
-                  ],
+                    child: const Icon(Icons.menu, color: FoundlyColors.midnight, size: 20),
+                  ),
                 ),
-        );
-      },
-    );
-  }
-
-  void _showPrivacySheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Privacy & security',
-              style: TextStyle(
+              ),
+            ),
+            title: Text(
+              S.t('profile'),
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: FoundlyColors.midnight,
               ),
             ),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.visibility_off, color: FoundlyColors.success),
-              title: const Text(
-                'Hide email & phone',
-                style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          drawer: _FoundlyDrawer(user: user),
+          body: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              ProfileInfo(user: user),
+              const SizedBox(height: 18),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
+                child: Text(
+                  S.t('account_prefs'),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.4,
+                    color: FoundlyColors.mutedText,
+                  ),
+                ),
               ),
-              subtitle: const Text('Always on — cannot be turned off'),
-              trailing: const Icon(Icons.lock, color: FoundlyColors.success),
-            ),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
+              Card(
+                child: Column(
+                  children: [
+                    _SettingsRow(
+                      icon: Icons.person_outline,
+                      title: S.t('account'),
+                      onTap: () => context.push('/profile/edit'),
+                    ),
+                    const Divider(height: 1, color: FoundlyColors.border),
+                    _SettingsRow(
+                      icon: Icons.notifications_none,
+                      title: S.t('notifications'),
+                      onTap: () => context.push('/notifications'),
+                    ),
+                    const Divider(height: 1, color: FoundlyColors.border),
+                    _SettingsRow(
+                      icon: Icons.lock_outline,
+                      title: S.t('privacy_security'),
+                      onTap: () => context.push('/privacy'),
+                    ),
+                    const Divider(height: 1, color: FoundlyColors.border),
+                    _SettingsRow(
+                      icon: Icons.inventory_2_outlined,
+                      title: S.t('order_history'),
+                      onTap: () => context.push('/orders'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: _FoundlyBottomNav(currentIndex: 4),
+        );
+      },
     );
   }
 }
@@ -154,20 +119,12 @@ class ProfileScreen extends StatelessWidget {
 class _SettingsRow extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
   final VoidCallback onTap;
-  final Color? iconColor;
-  final Color? titleColor;
-  final String? trailingBadge;
 
   const _SettingsRow({
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.onTap,
-    this.iconColor,
-    this.titleColor,
-    this.trailingBadge,
   });
 
   @override
@@ -175,43 +132,98 @@ class _SettingsRow extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       leading: Container(
-        width: 38,
-        height: 38,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          color: (iconColor ?? FoundlyColors.electric).withValues(alpha: 0.1),
+          color: FoundlyColors.mist,
           borderRadius: BorderRadius.circular(11),
         ),
-        child: Icon(icon, size: 20, color: iconColor ?? FoundlyColors.electric),
+        child: Icon(icon, size: 19, color: FoundlyColors.electric),
       ),
       title: Text(
         title,
-        style: TextStyle(
+        style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: titleColor ?? FoundlyColors.midnight,
+          color: FoundlyColors.midnight,
         ),
       ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 12, color: FoundlyColors.mutedText),
+      trailing: const Icon(Icons.chevron_right, color: FoundlyColors.mutedText, size: 20),
+    );
+  }
+}
+
+class _FoundlyBottomNav extends StatelessWidget {
+  final int currentIndex;
+  const _FoundlyBottomNav({required this.currentIndex});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (Icons.people_outline, S.t('community')),
+      (Icons.local_offer_outlined, S.t('my_tags')),
+      (Icons.qr_code_scanner, S.t('scan_portal')),
+      (Icons.shopping_bag_outlined, S.t('store')),
+      (Icons.person, S.t('profile')),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: FoundlyColors.border)),
       ),
-      trailing: trailingBadge != null
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: FoundlyColors.success.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                trailingBadge!,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: FoundlyColors.success,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: List.generate(items.length, (i) {
+            final selected = i == currentIndex;
+            return Expanded(
+              child: InkWell(
+                onTap: () {
+                  if (!selected) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        duration: const Duration(seconds: 1),
+                        content: Text('${items[i].$2} — ready for teammate integration'),
+                      ),
+                    );
+                  }
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(
+                    color: selected ? FoundlyColors.electric : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        items[i].$1,
+                        size: 20,
+                        color: selected ? Colors.white : FoundlyColors.mutedText,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        items[i].$2,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: selected ? Colors.white : FoundlyColors.mutedText,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            )
-          : const Icon(Icons.chevron_right, color: FoundlyColors.mutedText),
+            );
+          }),
+        ),
+      ),
     );
   }
 }
@@ -222,6 +234,12 @@ class _FoundlyDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final langLabel = LocaleService.instance.locale.languageCode == 'ar'
+        ? 'العربية'
+        : LocaleService.instance.locale.languageCode == 'fr'
+            ? 'Français'
+            : 'English';
+
     return Drawer(
       backgroundColor: Colors.white,
       child: SafeArea(
@@ -229,71 +247,83 @@ class _FoundlyDrawer extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Image.asset('assets/images/logo.png', height: 42),
-                  const SizedBox(height: 16),
-                  Text(
-                    user.name,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: FoundlyColors.midnight,
-                    ),
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: FoundlyColors.mist,
+                    child: const Icon(Icons.person_outline, color: FoundlyColors.electric),
                   ),
-                  Text(
-                    'New member · ${user.xp} XP',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: FoundlyColors.mutedText,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.name.isEmpty ? 'Your Foundly profile' : user.name,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: FoundlyColors.midnight,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'New member · ${user.xp} XP',
+                          style: const TextStyle(fontSize: 11.5, color: FoundlyColors.mutedText),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
             const Divider(height: 1, color: FoundlyColors.border),
-            ListTile(
-              leading: const Icon(Icons.person_outline, color: FoundlyColors.electric),
-              title: const Text('Profile', style: TextStyle(fontWeight: FontWeight.w700)),
-              selected: true,
-              selectedTileColor: FoundlyColors.mist,
-              onTap: () => Navigator.pop(context),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                children: [
+                  _drawerItem(context, Icons.people_outline, S.t('community'), false, null),
+                  _drawerItem(context, Icons.local_offer_outlined, S.t('my_tags'), false, null),
+                  _drawerItem(context, Icons.qr_code_scanner, S.t('scan_portal'), false, null),
+                  _drawerItem(context, Icons.shopping_bag_outlined, S.t('store'), false, null),
+                  _drawerItem(context, Icons.chat_bubble_outline, S.t('chats'), false, null, badge: '2'),
+                  _drawerItem(context, Icons.person_outline, S.t('profile'), true, () => Navigator.pop(context)),
+                  _drawerItem(context, Icons.card_giftcard, S.t('finder_reward'), false, () {
+                    Navigator.pop(context);
+                    context.push('/rewards');
+                  }),
+                ],
+              ),
             ),
+            const Divider(height: 1, color: FoundlyColors.border),
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Edit profile'),
+              leading: const Icon(Icons.lock_outline, size: 20),
+              title: Text(S.t('privacy_settings'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
-                context.push('/profile/edit');
+                context.push('/privacy');
               },
             ),
             ListTile(
-              leading: const Icon(Icons.language),
-              title: const Text('Language'),
-              trailing: Text(
-                LocaleService.instance.locale.languageCode == 'ar'
-                    ? 'العربية'
-                    : LocaleService.instance.locale.languageCode.toUpperCase(),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: FoundlyColors.electric,
-                ),
+              leading: const Icon(Icons.language, size: 20),
+              title: Text(
+                '${S.t('language')} · $langLabel',
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
               ),
               onTap: () {
                 Navigator.pop(context);
                 context.push('/language');
               },
             ),
-            const Spacer(),
-            const Divider(height: 1, color: FoundlyColors.border),
             ListTile(
-              leading: const Icon(Icons.logout, color: FoundlyColors.danger),
-              title: const Text(
-                'Log out',
-                style: TextStyle(
-                  color: FoundlyColors.danger,
+              leading: const Icon(Icons.logout, size: 20, color: FoundlyColors.danger),
+              title: Text(
+                S.t('log_out'),
+                style: const TextStyle(
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w700,
+                  color: FoundlyColors.danger,
                 ),
               ),
               onTap: () async {
@@ -304,6 +334,47 @@ class _FoundlyDrawer extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _drawerItem(
+    BuildContext context,
+    IconData icon,
+    String title,
+    bool selected,
+    VoidCallback? onTap, {
+    String? badge,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: ListTile(
+        tileColor: selected ? FoundlyColors.mist : Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        dense: true,
+        leading: Icon(icon, size: 20, color: selected ? FoundlyColors.electric : FoundlyColors.midnight),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? FoundlyColors.electric : FoundlyColors.midnight,
+          ),
+        ),
+        trailing: badge != null
+            ? CircleAvatar(
+                radius: 10,
+                backgroundColor: FoundlyColors.electric,
+                child: Text(badge, style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w800)),
+              )
+            : null,
+        onTap: onTap ??
+            () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(duration: const Duration(seconds: 1), content: Text('$title — ready for teammate integration')),
+              );
+            },
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../services/auth_service.dart';
@@ -32,8 +33,6 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) context.go('/profile');
     } catch (e) {
       setState(() => _error = AuthService.instance.mapAuthError(e));
-    } catch (_) {
-      setState(() => _error = 'Unexpected error occurred. Please try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -51,65 +50,97 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: TextButton.icon(
-                  onPressed: () => context.go('/language'),
-                  icon: const Icon(Icons.language, size: 18),
-                  label: const Text('AR · FR · EN'),
+                child: InkWell(
+                  onTap: () => context.push('/language'),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: FoundlyColors.border),
+                    ),
+                    child: const Text(
+                      'ع · FR · EN',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FoundlyColors.midnight,
+                      ),
+                    ),
+                  ),
                 ),
               ),
+              const SizedBox(height: 6),
               Center(
                 child: Image.asset(
                   'assets/images/logo.png',
-                  height: 64,
+                  height: 76,
                   fit: BoxFit.contain,
                 ),
               ),
-              const SizedBox(height: 24),
-              const Text(
-                'Welcome back',
-                style: TextStyle(
+              const SizedBox(height: 16),
+              Text(
+                S.t('welcome_back'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
                   color: FoundlyColors.midnight,
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Sign in to manage your tags and chats.',
-                style: TextStyle(
+              const SizedBox(height: 4),
+              Text(
+                S.t('sign_in_sub'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
                   fontSize: 13,
                   color: FoundlyColors.mutedText,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               AuthForm(
                 isRegister: false,
                 isLoading: _isLoading,
                 errorMessage: _error,
                 onSubmit: _login,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Expanded(child: Divider(color: FoundlyColors.border)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      S.t('or'),
+                      style: const TextStyle(fontSize: 12, color: FoundlyColors.mutedText),
+                    ),
+                  ),
+                  const Expanded(child: Divider(color: FoundlyColors.border)),
+                ],
+              ),
+              const SizedBox(height: 14),
               AppButton(
-                label: 'Create an account',
+                label: S.t('create_account'),
                 isSecondary: true,
                 onPressed: () => context.push('/register'),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: FoundlyColors.mist,
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.qr_code_scanner, color: FoundlyColors.electric, size: 22),
-                    SizedBox(width: 12),
+                    const Icon(Icons.info_outline, color: FoundlyColors.electric, size: 20),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Found something? You don\'t need an account—just scan the tag with your phone camera.',
-                        style: TextStyle(
-                          fontSize: 12,
+                        S.t('finder_hint'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w500,
                           color: FoundlyColors.midnight,
                         ),
