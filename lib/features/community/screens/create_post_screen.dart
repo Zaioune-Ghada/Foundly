@@ -1,0 +1,644 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/photo_picker.dart';
+import '../../auth/services/auth_service.dart';
+import '../../tags/models/tag.dart';
+import '../../tags/models/tag_enums.dart';
+import '../../tags/services/tag_service.dart';
+import '../models/community_post.dart';
+import '../models/post_enums.dart';
+import '../services/community_service.dart';
+
+/// Creates a lost-item report, or edits one when [initialPost] is passed.
+class CreatePostScreen extends StatefulWidget {
+  final CommunityPost? initialPost;
+
+  const CreatePostScreen({super.key, this.initialPost});
+
+  @override
+  State<CreatePostScreen> createState() => _CreatePostScreenState();
+}
+
+class _CreatePostScreenState extends State<CreatePostScreen> {
+  late final TextEditingController _titleController = TextEditingController(
+    text: widget.initialPost?.title ?? '',
+  );
+  late final TextEditingController _descriptionController =
+      TextEditingController(text: widget.initialPost?.description ?? '');
+  late final TextEditingController _lastSeenController = TextEditingController(
+    text: widget.initialPost?.lastSeenText ?? '',
+  );
+
+  late PostCategory _category =
+      widget.initialPost?.category ?? PostCategory.keys;
+  late List<Uint8List> _photos = List<Uint8List>.from(
+    widget.initialPost?.photos ?? const <Uint8List>[],
+  );
+
+  String? _tagId;
+  TagStatus _tagStatus = TagStatus.lost;
+  bool _saving = false;
+  String? _error;
+
+  bool get _isEditing => widget.initialPost != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final linkedId = widget.initialPost?.tagId;
+    if (linkedId != null) {
+      _tagId = linkedId;
+      final tag = TagService.instance.byId(linkedId);
+      if (tag != null && tag.status != TagStatus.protected) {
+        _tagStatus = tag.status;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _lastSeenController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_titleController.text.trim().isEmpty) {
+      setState(() => _error = S.t('common_required'));
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final ownerId = AuthService.instance.currentUserId ?? 'usr_demo_01';
+
+    try {
+      if (_isEditing) {
+        await CommunityService.instance.updatePost(
+          postId: widget.initialPost!.id,
+          title: _titleController.text,
+          description: _descriptionController.text,
+          category: _category,
+          lastSeenText: _lastSeenController.text,
+          lastSeenAt: widget.initialPost!.lastSeenAt ?? DateTime.now(),
+          photos: _photos,
+          tagId: _tagId,
+        );
+      } else {
+        await CommunityService.instance.addPost(
+          userId: ownerId,
+          title: _titleController.text,
+          description: _descriptionController.text,
+          category: _category,
+          lastSeenText: _lastSeenController.text,
+          lastSeenAt: DateTime.now(),
+          photos: _photos,
+          tagId: _tagId,
+        );
+      }
+
+      // A report linked to a tag keeps the tag status in sync automatically.
+      if (_tagId != null) {
+        await TagService.instance.updateStatus(_tagId!, _tagStatus);
+      }
+
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(S.t(_isEditing ? 'post_updated' : 'post_published')),
+        ),
+      );
+      router.pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = S.t('common_error');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ownerId = AuthService.instance.currentUserId ?? 'usr_demo_01';
+    final myTags = TagService.instance.tagsFor(ownerId);
+    final linkedTag = _tagId == null ? null : TagService.instance.byId(_tagId!);
+
+    return Scaffold(
+      backgroundColor: FoundlyColors.ice,
+      appBar: AppBar(
+        backgroundColor: FoundlyColors.ice,
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.chevron_left, size: 26),
+        ),
+        title: Text(
+          S.t(_isEditing ? 'post_edit_title' : 'post_title'),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: FoundlyColors.midnight,
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+        children: [
+          _label(S.t('post_category')),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final category in PostCategory.values) ...[
+                  _CategoryChip(
+                    category: category,
+                    selected: _category == category,
+                    onTap: () => setState(() => _category = category),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          PhotoPicker(
+            images: _photos,
+            maxImages: 3,
+            title: S.t('post_add_photos'),
+            subtitle: S.t('post_add_photos_sub'),
+            onChanged: (images) => setState(() => _photos = images),
+          ),
+          const SizedBox(height: 18),
+          _label(S.t('post_field_title')),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _titleController,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(hintText: S.t('post_field_title_hint')),
+          ),
+          const SizedBox(height: 16),
+          _label(S.t('post_description')),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _descriptionController,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: S.t('post_description_hint'),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _label(S.t('post_my_tags')),
+          const SizedBox(height: 8),
+          if (myTags.isEmpty)
+            Text(
+              S.t('post_no_tags'),
+              style: const TextStyle(
+                fontSize: 12,
+                color: FoundlyColors.mutedText,
+              ),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _TagChip(
+                    label: S.t('post_no_tag'),
+                    selected: _tagId == null,
+                    onTap: () => setState(() => _tagId = null),
+                  ),
+                  for (final tag in myTags) ...[
+                    const SizedBox(width: 8),
+                    _TagChip(
+                      label: tag.itemName,
+                      icon: tag.category.icon,
+                      selected: _tagId == tag.id,
+                      onTap: () => setState(() {
+                        _tagId = tag.id;
+                        _tagStatus = tag.status == TagStatus.protected
+                            ? TagStatus.lost
+                            : tag.status;
+                      }),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          if (linkedTag != null) ...[
+            const SizedBox(height: 10),
+            _LinkedTagCard(tag: linkedTag),
+            const SizedBox(height: 8),
+            _TagStatusSelector(
+              status: _tagStatus,
+              onChanged: (status) => setState(() => _tagStatus = status),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              S.t('post_tag_hint'),
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: FoundlyColors.mutedText,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          _label(S.t('post_last_seen')),
+          const SizedBox(height: 8),
+          _MapPreview(
+            onUseLocation: () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(S.t('common_coming_soon'))),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _lastSeenController,
+            decoration: InputDecoration(
+              hintText: S.t('post_last_seen_hint'),
+              prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: FoundlyColors.mist,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.lock_outline,
+                  size: 18,
+                  color: FoundlyColors.electric,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    S.t('post_privacy'),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: FoundlyColors.midnight,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: FoundlyColors.danger,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          AppButton(
+            label: S.t(_isEditing ? 'post_save' : 'post_publish'),
+            isLoading: _saving,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _label(String text) => Text(
+        text,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+          color: FoundlyColors.midnight,
+        ),
+      );
+}
+
+class _CategoryChip extends StatefulWidget {
+  final PostCategory category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CategoryChip({
+    required this.category,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_CategoryChip> createState() => _CategoryChipState();
+}
+
+class _CategoryChipState extends State<_CategoryChip> {
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final category = widget.category;
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? FoundlyColors.midnight : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? FoundlyColors.midnight : FoundlyColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              category.icon,
+              size: 16,
+              color: selected ? Colors.white : FoundlyColors.midnight,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              S.t(category.labelKey),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : FoundlyColors.midnight,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TagChip extends StatefulWidget {
+  final String label;
+  final IconData? icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TagChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  State<_TagChip> createState() => _TagChipState();
+}
+
+class _TagChipState extends State<_TagChip> {
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? FoundlyColors.electric : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? FoundlyColors.electric : FoundlyColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.icon != null) ...[
+              Icon(
+                widget.icon,
+                size: 15,
+                color: selected ? Colors.white : FoundlyColors.midnight,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              widget.label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : FoundlyColors.midnight,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LinkedTagCard extends StatefulWidget {
+  final Tag tag;
+
+  const _LinkedTagCard({required this.tag});
+
+  @override
+  State<_LinkedTagCard> createState() => _LinkedTagCardState();
+}
+
+class _LinkedTagCardState extends State<_LinkedTagCard> {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: FoundlyColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: FoundlyColors.mist,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(
+              Icons.qr_code_2,
+              size: 20,
+              color: FoundlyColors.electric,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.t('post_tag_linked'),
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                    color: FoundlyColors.mutedText,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.tag.id,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                    color: FoundlyColors.midnight,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TagStatusSelector extends StatefulWidget {
+  final TagStatus status;
+  final ValueChanged<TagStatus> onChanged;
+
+  const _TagStatusSelector({required this.status, required this.onChanged});
+
+  @override
+  State<_TagStatusSelector> createState() => _TagStatusSelectorState();
+}
+
+class _TagStatusSelectorState extends State<_TagStatusSelector> {
+  static const List<TagStatus> _options = <TagStatus>[
+    TagStatus.lost,
+    TagStatus.recovered,
+    TagStatus.protected,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: FoundlyColors.mist,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: _options.map((status) {
+          final selected = widget.status == status;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => widget.onChanged(status),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: selected ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  S.t(status.labelKey),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? status.color : FoundlyColors.mutedText,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _MapPreview extends StatefulWidget {
+  final VoidCallback onUseLocation;
+  const _MapPreview({required this.onUseLocation});
+
+  @override
+  State<_MapPreview> createState() => _MapPreviewState();
+}
+
+class _MapPreviewState extends State<_MapPreview> {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 108,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFD7EDF5), Color(0xFFEAF6FB), Color(0xFFD9ECFF)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            start: 24,
+            top: 20,
+            child: Container(
+              width: 54,
+              height: 30,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          ),
+          const Center(
+            child: Icon(
+              Icons.location_on,
+              color: FoundlyColors.electric,
+              size: 34,
+            ),
+          ),
+          PositionedDirectional(
+            top: 10,
+            end: 10,
+            child: TextButton.icon(
+              onPressed: widget.onUseLocation,
+              icon: const Icon(Icons.my_location, size: 15),
+              label: Text(
+                S.t('post_use_location'),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: TextButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: FoundlyColors.electric,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 32),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

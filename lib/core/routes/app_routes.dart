@@ -4,9 +4,16 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/onboarding_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/services/auth_service.dart';
+import '../../features/community/screens/community_screen.dart';
+import '../../features/community/screens/create_post_screen.dart';
+import '../../features/community/models/community_post.dart';
 import '../../features/profile/screens/account_sub_screens.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
+import '../../features/tags/screens/create_tag_screen.dart';
+import '../../features/tags/screens/my_tags_screen.dart';
+import '../../features/tags/screens/scan_to_link_screen.dart';
+import '../../features/tags/screens/tag_details_screen.dart';
 
 class AppRoutes {
   static final GoRouter router = GoRouter(
@@ -31,6 +38,35 @@ class AppRoutes {
       GoRoute(path: '/language', builder: (context, state) => const LanguageScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/register', builder: (context, state) => const RegisterScreen()),
+      GoRoute(
+        path: '/community',
+        builder: (context, state) => const CommunityScreen(),
+      ),
+      GoRoute(
+        path: '/community/create',
+        builder: (context, state) => CreatePostScreen(
+          initialPost: state.extra is CommunityPost
+              ? state.extra! as CommunityPost
+              : null,
+        ),
+      ),
+      GoRoute(path: '/tags', builder: (context, state) => const MyTagsScreen()),
+      GoRoute(
+        path: '/tags/scan',
+        builder: (context, state) => const ScanToLinkScreen(),
+      ),
+      GoRoute(
+        path: '/tags/create',
+        builder: (context, state) => CreateTagScreen(
+          initialCode: state.uri.queryParameters['code'],
+        ),
+      ),
+      GoRoute(
+        path: '/tags/:tagId',
+        builder: (context, state) => TagDetailsScreen(
+          tagId: state.pathParameters['tagId']!,
+        ),
+      ),
       GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
       GoRoute(path: '/profile/edit', builder: (context, state) => const EditProfileScreen()),
       GoRoute(path: '/privacy', builder: (context, state) => const PrivacySecurityScreen()),

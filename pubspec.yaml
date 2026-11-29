@@ -42,6 +42,12 @@ dependencies:
   google_fonts: ^9.0.0
   flutter_localizations:
     sdk: flutter
+  test: ^1.32.0
+  path: ^1.9.1
+  qr_flutter: ^4.1.0
+  material_ui: ^1.11.1
+  image_picker: ^1.2.4
+  mobile_scanner: ^7.5.0
 
 dev_dependencies:
   flutter_test:

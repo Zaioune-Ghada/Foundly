@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
+
 import '../../../core/widgets/foundly_drawer.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
 import '../../auth/models/app_user.dart';
@@ -98,6 +99,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           ),
+
           drawer: FoundlyDrawer(
             user: user,
             selectedIndex: 4,
