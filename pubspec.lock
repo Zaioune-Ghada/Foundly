@@ -826,6 +826,7 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.20"
+
   typed_data:
     dependency: transitive
     description:
