@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,10 +8,13 @@ import '../../features/auth/models/app_user.dart';
 import '../../features/auth/services/auth_service.dart';
 import '../../features/chats/screens/chats_screen.dart';
 import '../../features/chats/services/chat_service.dart';
+import 'foundly_bottom_nav.dart';
 
 class FoundlyDrawer extends StatelessWidget {
   final AppUser user;
   final int selectedIndex;
+
+  /// Optional override. When null, items navigate by themselves.
   final void Function(int index)? onNavigate;
 
   const FoundlyDrawer({
@@ -24,12 +26,11 @@ class FoundlyDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final langLabel =
-        LocaleService.instance.locale.languageCode == 'ar'
-            ? 'العربية'
-            : LocaleService.instance.locale.languageCode == 'fr'
-                ? 'Français'
-                : 'English';
+    final langLabel = LocaleService.instance.locale.languageCode == 'ar'
+        ? 'العربية'
+        : LocaleService.instance.locale.languageCode == 'fr'
+        ? 'Français'
+        : 'English';
 
     return Drawer(
       backgroundColor: Colors.white,
@@ -41,10 +42,10 @@ class FoundlyDrawer extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
-                  CircleAvatar(
+                  const CircleAvatar(
                     radius: 22,
                     backgroundColor: FoundlyColors.mist,
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_outline,
                       color: FoundlyColors.electric,
                     ),
@@ -95,21 +96,18 @@ class FoundlyDrawer extends StatelessWidget {
                     S.t('community'),
                     0,
                   ),
-
                   _drawerItem(
                     context,
                     Icons.local_offer_outlined,
                     S.t('my_tags'),
                     1,
                   ),
-
                   _drawerItem(
                     context,
                     Icons.qr_code_scanner,
                     S.t('scan_portal'),
                     2,
                   ),
-
                   _drawerItem(
                     context,
                     Icons.shopping_bag_outlined,
@@ -117,23 +115,19 @@ class FoundlyDrawer extends StatelessWidget {
                     3,
                   ),
 
-                  // CHATS - FUNCTIONAL
+                  // CHATS
                   _chatsItem(context),
 
-                  _drawerItem(
-                    context,
-                    Icons.person_outline,
-                    S.t('profile'),
-                    4,
-                  ),
+                  _drawerItem(context, Icons.person_outline, S.t('profile'), 4),
 
                   // FINDER REWARD
                   ListTile(
                     leading: const Icon(Icons.card_giftcard),
                     title: Text(S.t('finder_reward')),
                     onTap: () {
+                      final router = GoRouter.of(context);
                       Navigator.pop(context);
-                      context.push('/rewards');
+                      router.push('/rewards');
                     },
                   ),
                 ],
@@ -147,8 +141,9 @@ class FoundlyDrawer extends StatelessWidget {
               leading: const Icon(Icons.lock_outline, size: 20),
               title: Text(S.t('privacy_settings')),
               onTap: () {
+                final router = GoRouter.of(context);
                 Navigator.pop(context);
-                context.push('/privacy');
+                router.push('/privacy');
               },
             ),
 
@@ -157,8 +152,9 @@ class FoundlyDrawer extends StatelessWidget {
               leading: const Icon(Icons.language, size: 20),
               title: Text('${S.t('language')} · $langLabel'),
               onTap: () {
+                final router = GoRouter.of(context);
                 Navigator.pop(context);
-                context.push('/language');
+                router.push('/language');
               },
             ),
 
@@ -177,12 +173,10 @@ class FoundlyDrawer extends StatelessWidget {
                 ),
               ),
               onTap: () async {
+                final router = GoRouter.of(context);
                 Navigator.pop(context);
                 await AuthService.instance.signOut();
-
-                if (context.mounted) {
-                  context.go('/login');
-                }
+                router.go('/login');
               },
             ),
           ],
@@ -235,13 +229,10 @@ class FoundlyDrawer extends StatelessWidget {
                   )
                 : null,
             onTap: () {
-              Navigator.pop(context);
-
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ChatsScreen(),
-                ),
+              final navigator = Navigator.of(context);
+              navigator.pop();
+              navigator.push(
+                MaterialPageRoute(builder: (_) => const ChatsScreen()),
               );
             },
           ),
@@ -264,28 +255,20 @@ class FoundlyDrawer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: ListTile(
-        tileColor: selected
-            ? FoundlyColors.mist
-            : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        tileColor: selected ? FoundlyColors.mist : Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         dense: true,
         leading: Icon(
           icon,
           size: 20,
-          color: selected
-              ? FoundlyColors.electric
-              : FoundlyColors.midnight,
+          color: selected ? FoundlyColors.electric : FoundlyColors.midnight,
         ),
         title: Text(
           title,
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
-            color: selected
-                ? FoundlyColors.electric
-                : FoundlyColors.midnight,
+            color: selected ? FoundlyColors.electric : FoundlyColors.midnight,
           ),
         ),
         trailing: badge != null
@@ -303,19 +286,13 @@ class FoundlyDrawer extends StatelessWidget {
               )
             : null,
         onTap: () {
+          final router = GoRouter.of(context);
           Navigator.pop(context);
 
           if (onNavigate != null && index >= 0) {
             onNavigate!(index);
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                duration: const Duration(seconds: 1),
-                content: Text(
-                  '$title — ready for teammate integration',
-                ),
-              ),
-            );
+            FoundlyBottomNav.goToTab(router, index);
           }
         },
       ),

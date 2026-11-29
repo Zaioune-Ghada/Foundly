@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/foundly_nav.dart';
+import '../../../core/widgets/foundly_bottom_nav.dart';
+import '../../../core/widgets/foundly_drawer.dart';
+import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
 import '../models/community_post.dart';
 import '../models/post_enums.dart';
@@ -30,6 +33,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
   @override
   Widget build(BuildContext context) {
     final user = AuthService.instance.currentUser;
+    final drawerUser =
+        user ??
+        const AppUser(
+          id: 'usr_demo_01',
+          name: 'Maria Ines Raheb',
+          username: '@maria.r',
+          email: 'maria@ensia.edu.dz',
+          xp: 0,
+        );
 
     return ListenableBuilder(
       listenable: CommunityService.instance,
@@ -42,7 +54,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
         return Scaffold(
           backgroundColor: FoundlyColors.ice,
-          drawer: FoundlyDrawer(user: user),
+          drawer: FoundlyDrawer(user: drawerUser),
           appBar: AppBar(
             backgroundColor: FoundlyColors.ice,
             elevation: 0,
@@ -96,7 +108,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 110),
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: FoundlyColors.mist,
                   borderRadius: BorderRadius.circular(999),
@@ -234,7 +249,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 for (final post in posts)
                   CommunityPostCard(
                     post: post,
-                    isMine: post.userId ==
+                    isMine:
+                        post.userId ==
                         (AuthService.instance.currentUserId ?? 'usr_demo_01'),
                     onSeen: () async {
                       await CommunityService.instance.markSeen(post.id);
@@ -289,9 +305,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
     if (confirmed != true) return;
     await CommunityService.instance.deletePost(post.id);
-    messenger.showSnackBar(
-      SnackBar(content: Text(S.t('post_deleted'))),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(S.t('post_deleted'))));
   }
 }
 

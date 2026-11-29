@@ -1,26 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/foundly_nav.dart';
+import '../../../core/widgets/foundly_bottom_nav.dart';
+import '../../../core/widgets/foundly_drawer.dart';
+import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
 import '../models/tag.dart';
 import '../services/tag_service.dart';
 import '../widgets/tag_card.dart';
 import '../widgets/xp_level_card.dart';
 
-class MyTagsScreen extends StatefulWidget {
+class MyTagsScreen extends StatelessWidget {
   const MyTagsScreen({super.key});
 
-  @override
-  State<MyTagsScreen> createState() => _MyTagsScreenState();
-}
-
-class _MyTagsScreenState extends State<MyTagsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = AuthService.instance.currentUser;
     final ownerId = user?.id ?? 'usr_demo_01';
+
+    // The drawer needs a non-null user, so fall back to a demo one.
+    final drawerUser =
+        user ??
+        const AppUser(
+          id: 'usr_demo_01',
+          name: 'Maria Ines Raheb',
+          username: '@maria.r',
+          email: 'maria@ensia.edu.dz',
+          xp: 0,
+        );
 
     return ListenableBuilder(
       listenable: TagService.instance,
@@ -29,7 +38,7 @@ class _MyTagsScreenState extends State<MyTagsScreen> {
 
         return Scaffold(
           backgroundColor: FoundlyColors.ice,
-          drawer: FoundlyDrawer(user: user),
+          drawer: FoundlyDrawer(user: drawerUser, selectedIndex: 1),
           appBar: AppBar(
             backgroundColor: FoundlyColors.ice,
             centerTitle: false,
@@ -104,7 +113,8 @@ class _MyTagsScreenState extends State<MyTagsScreen> {
                   TagCard(
                     tag: tags[index],
                     initiallyExpanded: index == 0,
-                    onOpenDetails: () => context.push('/tags/${tags[index].id}'),
+                    onOpenDetails: () =>
+                        context.push('/tags/${tags[index].id}'),
                     onEdit: () => context.push('/tags/${tags[index].id}'),
                     onDelete: () => _confirmDelete(context, tags[index]),
                   ),
@@ -145,14 +155,9 @@ class _MyTagsScreenState extends State<MyTagsScreen> {
   }
 }
 
-class _EmptyTags extends StatefulWidget {
+class _EmptyTags extends StatelessWidget {
   const _EmptyTags();
 
-  @override
-  State<_EmptyTags> createState() => _EmptyTagsState();
-}
-
-class _EmptyTagsState extends State<_EmptyTags> {
   @override
   Widget build(BuildContext context) {
     return Container(

@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/onboarding_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/services/auth_service.dart';
+import '../../features/community/models/community_post.dart';
 import '../../features/community/screens/community_screen.dart';
 import '../../features/community/screens/create_post_screen.dart';
-import '../../features/community/models/community_post.dart';
 import '../../features/profile/screens/account_sub_screens.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
+import '../../features/store/screens/store_screen.dart';
 import '../../features/tags/screens/create_tag_screen.dart';
 import '../../features/tags/screens/my_tags_screen.dart';
 import '../../features/tags/screens/scan_to_link_screen.dart';
@@ -22,7 +24,8 @@ class AppRoutes {
       final isLoggedIn = AuthService.instance.currentUserId != null;
       final location = state.matchedLocation;
 
-      final isPublicRoute = location == '/splash' ||
+      final isPublicRoute =
+          location == '/splash' ||
           location == '/language' ||
           location == '/login' ||
           location == '/register' ||
@@ -34,10 +37,22 @@ class AppRoutes {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
-      GoRoute(path: '/language', builder: (context, state) => const LanguageScreen()),
+      // ---------- Auth & onboarding ----------
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/language',
+        builder: (context, state) => const LanguageScreen(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (context, state) => const RegisterScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+
+      // ---------- Community ----------
       GoRoute(
         path: '/community',
         builder: (context, state) => const CommunityScreen(),
@@ -50,29 +65,53 @@ class AppRoutes {
               : null,
         ),
       ),
+
+      // ---------- Tags ----------
       GoRoute(path: '/tags', builder: (context, state) => const MyTagsScreen()),
+      // '/tags/scan' and '/tags/create' must stay BEFORE '/tags/:tagId'
       GoRoute(
         path: '/tags/scan',
         builder: (context, state) => const ScanToLinkScreen(),
       ),
       GoRoute(
         path: '/tags/create',
-        builder: (context, state) => CreateTagScreen(
-          initialCode: state.uri.queryParameters['code'],
-        ),
+        builder: (context, state) =>
+            CreateTagScreen(initialCode: state.uri.queryParameters['code']),
       ),
       GoRoute(
         path: '/tags/:tagId',
-        builder: (context, state) => TagDetailsScreen(
-          tagId: state.pathParameters['tagId']!,
-        ),
+        builder: (context, state) =>
+            TagDetailsScreen(tagId: state.pathParameters['tagId']!),
       ),
-      GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
-      GoRoute(path: '/profile/edit', builder: (context, state) => const EditProfileScreen()),
-      GoRoute(path: '/privacy', builder: (context, state) => const PrivacySecurityScreen()),
-      GoRoute(path: '/orders', builder: (context, state) => const OrderHistoryScreen()),
-      GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
-      GoRoute(path: '/rewards', builder: (context, state) => const FinderRewardScreen()),
+
+      // ---------- Store ----------
+      GoRoute(path: '/store', builder: (context, state) => const StoreScreen()),
+
+      // ---------- Profile & account ----------
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: '/privacy',
+        builder: (context, state) => const PrivacySecurityScreen(),
+      ),
+      GoRoute(
+        path: '/orders',
+        builder: (context, state) => const OrderHistoryScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/rewards',
+        builder: (context, state) => const FinderRewardScreen(),
+      ),
     ],
   );
 }

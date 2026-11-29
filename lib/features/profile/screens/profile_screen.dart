@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,38 +8,11 @@ import '../../../core/widgets/foundly_drawer.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
-import '../../store/screens/store_screen.dart';
 import '../services/profile_service.dart';
 import '../widgets/profile_info.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
-
-  void _navigate(BuildContext context, int index) {
-    if (index == 3) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const StoreScreen(),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 1),
-          content: Text(
-            '${[
-              S.t('community'),
-              S.t('my_tags'),
-              S.t('scan_portal'),
-              S.t('store'),
-              S.t('profile'),
-            ][index]} — ready for teammate integration',
-          ),
-        ),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +21,8 @@ class ProfileScreen extends StatelessWidget {
     return StreamBuilder<AppUser?>(
       stream: ProfileService.instance.watchUserProfile(userId),
       builder: (context, snapshot) {
-        final user = snapshot.data ??
+        final user =
+            snapshot.data ??
             AuthService.instance.currentUser ??
             const AppUser(
               id: 'usr_demo_01',
@@ -99,22 +72,14 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           ),
-
-          drawer: FoundlyDrawer(
-            user: user,
-            selectedIndex: 4,
-            onNavigate: (index) => _navigate(context, index),
-          ),
+          drawer: FoundlyDrawer(user: user, selectedIndex: 4),
           body: ListView(
             padding: const EdgeInsets.all(18),
             children: [
               ProfileInfo(user: user),
               const SizedBox(height: 18),
               Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 4,
-                  bottom: 8,
-                ),
+                padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
                 child: Text(
                   S.t('account_prefs'),
                   style: const TextStyle(
@@ -156,10 +121,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ],
           ),
-          bottomNavigationBar: FoundlyBottomNav(
-            currentIndex: 4,
-            onTap: (index) => _navigate(context, index),
-          ),
+          bottomNavigationBar: const FoundlyBottomNav(currentIndex: 4),
         );
       },
     );
