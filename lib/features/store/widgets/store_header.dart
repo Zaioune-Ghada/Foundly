@@ -1,4 +1,3 @@
-```dart
 import 'package:flutter/material.dart';
 
 class StoreHeader extends StatelessWidget {
@@ -43,14 +42,9 @@ class StoreHeader extends StatelessWidget {
         ),
         IconButton(
           onPressed: onCartTap,
-          icon: const Icon(
-            Icons.shopping_bag_outlined,
-            color: navy,
-            size: 27,
-          ),
+          icon: const Icon(Icons.shopping_bag_outlined, color: navy, size: 27),
         ),
       ],
     );
   }
 }
-```

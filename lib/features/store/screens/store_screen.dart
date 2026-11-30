@@ -10,7 +10,6 @@ import '../../../core/widgets/foundly_bottom_nav.dart';
 
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
-import '../../profile/screens/profile_screen.dart';
 
 class StoreScreen extends StatelessWidget {
   const StoreScreen({super.key});
@@ -23,7 +22,8 @@ class StoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = StoreService.instance;
 
-    final user = AuthService.instance.currentUser ??
+    final user =
+        AuthService.instance.currentUser ??
         const AppUser(
           id: 'usr_demo_01',
           name: 'Foundly User',
@@ -55,15 +55,10 @@ class StoreScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            icon: const Icon(
-              Icons.notifications_active_outlined,
-              color: blue,
-            ),
+            icon: const Icon(Icons.notifications_active_outlined, color: blue),
             onPressed: () {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Notifications coming soon!'),
-                ),
+                const SnackBar(content: Text('Notifications coming soon!')),
               );
             },
           ),
@@ -76,18 +71,13 @@ class StoreScreen extends StatelessWidget {
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const CheckoutScreen(),
-                    ),
+                    MaterialPageRoute(builder: (_) => const CheckoutScreen()),
                   );
                 },
                 icon: Badge(
                   label: Text('${service.cartCount}'),
                   isLabelVisible: service.cartCount > 0,
-                  child: const Icon(
-                    Icons.shopping_bag_outlined,
-                    color: navy,
-                  ),
+                  child: const Icon(Icons.shopping_bag_outlined, color: navy),
                 ),
               );
             },
@@ -98,32 +88,7 @@ class StoreScreen extends StatelessWidget {
       ),
 
       // ==================== DRAWER ====================
-      drawer: FoundlyDrawer(
-        user: user,
-        selectedIndex: 3,
-        onNavigate: (index) {
-          if (index == 4) {
-            // Navigate to Profile
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const ProfileScreen(),
-              ),
-            );
-          } else if (index == 3) {
-            // Already on Store
-          } else {
-            // Other screens are not connected here yet
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  '${_navigationLabel(index)} is not connected yet.',
-                ),
-              ),
-            );
-          }
-        },
-      ),
+      drawer: FoundlyDrawer(user: user, selectedIndex: 3),
 
       // ==================== BODY ====================
       body: SingleChildScrollView(
@@ -160,10 +125,7 @@ class StoreScreen extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF011C6D),
-                    Color(0xFF0A5BF0),
-                  ],
+                  colors: [Color(0xFF011C6D), Color(0xFF0A5BF0)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -225,9 +187,7 @@ class StoreScreen extends StatelessWidget {
                           },
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
-                            side: const BorderSide(
-                              color: Colors.white54,
-                            ),
+                            side: const BorderSide(color: Colors.white54),
                           ),
                           child: const Text('How Foundly works'),
                         ),
@@ -277,9 +237,7 @@ class StoreScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => ProductDetailsScreen(
-                          product: product,
-                        ),
+                        builder: (_) => ProductDetailsScreen(product: product),
                       ),
                     );
                   },
@@ -290,9 +248,7 @@ class StoreScreen extends StatelessWidget {
 
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          '${product.name} added to cart',
-                        ),
+                        content: Text('${product.name} added to cart'),
                         duration: const Duration(seconds: 1),
                       ),
                     );
@@ -312,10 +268,7 @@ class StoreScreen extends StatelessWidget {
               ),
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.lock_outline,
-                    color: blue,
-                  ),
+                  Icon(Icons.lock_outline, color: blue),
 
                   SizedBox(width: 12),
 
@@ -339,50 +292,8 @@ class StoreScreen extends StatelessWidget {
       ),
 
       // ==================== SHARED BOTTOM NAV ====================
-      bottomNavigationBar: FoundlyBottomNav(
-        currentIndex: 3,
-        onTap: (index) {
-          if (index == 4) {
-            // Navigate to Profile
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const ProfileScreen(),
-              ),
-            );
-          } else if (index == 3) {
-            // Already on Store
-          } else {
-            // Other screens are not connected here yet
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  '${_navigationLabel(index)} is not connected yet.',
-                ),
-              ),
-            );
-          }
-        },
-      ),
+      bottomNavigationBar: const FoundlyBottomNav(currentIndex: 3),
     );
-  }
-
-  // ==================== NAVIGATION LABELS ====================
-  String _navigationLabel(int index) {
-    switch (index) {
-      case 0:
-        return 'Community';
-      case 1:
-        return 'My Tags';
-      case 2:
-        return 'Scan Portal';
-      case 3:
-        return 'Store';
-      case 4:
-        return 'Profile';
-      default:
-        return 'Page';
-    }
   }
 
   // ==================== HOW FOUNDLY WORKS ====================
@@ -391,9 +302,7 @@ class StoreScreen extends StatelessWidget {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(25),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
       builder: (context) {
         return Padding(
@@ -454,11 +363,7 @@ class StoreScreen extends StatelessWidget {
   }
 
   // ==================== HOW IT WORKS STEP ====================
-  Widget _step(
-    IconData icon,
-    String title,
-    String description,
-  ) {
+  Widget _step(IconData icon, String title, String description) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Row(

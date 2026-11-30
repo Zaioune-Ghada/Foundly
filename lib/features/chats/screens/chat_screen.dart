@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../models/chat.dart';
 import '../services/chat_service.dart';
 import '../widgets/message_bubble.dart';
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
 
-  const ChatScreen({
-    super.key,
-    required this.chatId,
-  });
+  const ChatScreen({super.key, required this.chatId});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -21,11 +17,9 @@ class _ChatScreenState extends State<ChatScreen> {
   static const Color navy = Color(0xFF011C6D);
   static const Color background = Color(0xFFF4F8FE);
 
-  final TextEditingController _messageController =
-      TextEditingController();
+  final TextEditingController _messageController = TextEditingController();
 
-  final ScrollController _scrollController =
-      ScrollController();
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -46,10 +40,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (text.isEmpty) return;
 
-    ChatService.instance.sendMessage(
-      widget.chatId,
-      text,
-    );
+    ChatService.instance.sendMessage(widget.chatId, text);
 
     _messageController.clear();
 
@@ -75,9 +66,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
         if (chat == null) {
           return const Scaffold(
-            body: Center(
-              child: Text('Conversation not found'),
-            ),
+            body: Center(child: Text('Conversation not found')),
           );
         }
 
@@ -88,11 +77,7 @@ class _ChatScreenState extends State<ChatScreen> {
             backgroundColor: background,
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new,
-                color: navy,
-                size: 18,
-              ),
+              icon: const Icon(Icons.arrow_back_ios_new, color: navy, size: 18),
               onPressed: () => Navigator.pop(context),
             ),
             title: Row(
@@ -100,11 +85,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 CircleAvatar(
                   radius: 18,
                   backgroundColor: const Color(0xFFE8F3FF),
-                  child: const Icon(
-                    Icons.lock_outline,
-                    color: blue,
-                    size: 18,
-                  ),
+                  child: const Icon(Icons.lock_outline, color: blue, size: 18),
                 ),
 
                 const SizedBox(width: 10),
@@ -138,10 +119,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             actions: [
               IconButton(
-                icon: const Icon(
-                  Icons.flag_outlined,
-                  color: navy,
-                ),
+                icon: const Icon(Icons.flag_outlined, color: navy),
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
@@ -180,9 +158,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         child: Text(
                           chat.role == 'Owner'
                               ? 'Your tag was scanned. '
-                                  'The finder contacted you.'
+                                    'The finder contacted you.'
                               : 'You are chatting with the '
-                                  'owner of a found item.',
+                                    'owner of a found item.',
                           style: const TextStyle(
                             fontSize: 10.5,
                             height: 1.4,
@@ -238,9 +216,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   itemCount: chat.messages.length,
                   itemBuilder: (context, index) {
-                    return MessageBubble(
-                      message: chat.messages[index],
-                    );
+                    return MessageBubble(message: chat.messages[index]);
                   },
                 ),
               ),
@@ -286,16 +262,10 @@ class _ChatScreenState extends State<ChatScreen> {
               SafeArea(
                 top: false,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(
-                    12, 10, 12, 10,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                   decoration: const BoxDecoration(
                     color: Colors.white,
-                    border: Border(
-                      top: BorderSide(
-                        color: Color(0xFFE5EAF3),
-                      ),
-                    ),
+                    border: Border(top: BorderSide(color: Color(0xFFE5EAF3))),
                   ),
                   child: Row(
                     children: [
@@ -307,9 +277,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         onPressed: () {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text(
-                                'Attachments will be added later.',
-                              ),
+                              content: Text('Attachments will be added later.'),
                             ),
                           );
                         },
@@ -320,17 +288,13 @@ class _ChatScreenState extends State<ChatScreen> {
                           controller: _messageController,
                           minLines: 1,
                           maxLines: 4,
-                          textCapitalization:
-                              TextCapitalization.sentences,
+                          textCapitalization: TextCapitalization.sentences,
                           decoration: InputDecoration(
                             hintText: 'Type a private message...',
-                            hintStyle: const TextStyle(
-                              fontSize: 11,
-                            ),
+                            hintStyle: const TextStyle(fontSize: 11),
                             filled: true,
                             fillColor: background,
-                            contentPadding:
-                                const EdgeInsets.symmetric(
+                            contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 12,
                             ),
@@ -381,9 +345,7 @@ class _ChatScreenState extends State<ChatScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFFE5EAF3),
-        ),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -401,11 +363,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     color: Color(0xFFB6D5F5),
                   ),
 
-                  const Icon(
-                    Icons.location_on,
-                    color: blue,
-                    size: 42,
-                  ),
+                  const Icon(Icons.location_on, color: blue, size: 42),
                 ],
               ),
             ),
@@ -415,21 +373,14 @@ class _ChatScreenState extends State<ChatScreen> {
             padding: EdgeInsets.all(10),
             child: Row(
               children: [
-                Icon(
-                  Icons.location_on_outlined,
-                  color: blue,
-                  size: 14,
-                ),
+                Icon(Icons.location_on_outlined, color: blue, size: 14),
 
                 SizedBox(width: 5),
 
                 Expanded(
                   child: Text(
                     'Approximate location shared',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: navy,
-                    ),
+                    style: TextStyle(fontSize: 10, color: navy),
                   ),
                 ),
               ],
@@ -453,10 +404,7 @@ class _ChatScreenState extends State<ChatScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 9,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(20),
@@ -505,9 +453,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text(
-                      'Return confirmation recorded in demo.',
-                    ),
+                    content: Text('Return confirmation recorded in demo.'),
                   ),
                 );
               },

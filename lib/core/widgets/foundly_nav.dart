@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/auth/models/app_user.dart';
 import '../../features/auth/services/auth_service.dart';
 import '../l10n/app_strings.dart';
@@ -7,8 +8,7 @@ import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 
 /// Shared 5-tab navigation, extracted from the profile screen so every tab can
-/// reuse the exact same bar. Scan portal and Store stay placeholders until the
-/// finder/store feature lands.
+/// reuse the exact same bar.
 class FoundlyBottomNav extends StatefulWidget {
   final int currentIndex;
   const FoundlyBottomNav({super.key, required this.currentIndex});
@@ -22,7 +22,7 @@ class _FoundlyBottomNavState extends State<FoundlyBottomNav> {
     '/community',
     '/tags',
     '/tags/scan',
-    null, // store — owned by the store feature
+    '/store',
     '/profile',
   ];
 
@@ -77,7 +77,9 @@ class _FoundlyBottomNavState extends State<FoundlyBottomNav> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   decoration: BoxDecoration(
-                    color: selected ? FoundlyColors.electric : Colors.transparent,
+                    color: selected
+                        ? FoundlyColors.electric
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
@@ -86,7 +88,9 @@ class _FoundlyBottomNavState extends State<FoundlyBottomNav> {
                       Icon(
                         items[index].$1,
                         size: 20,
-                        color: selected ? Colors.white : FoundlyColors.mutedText,
+                        color: selected
+                            ? Colors.white
+                            : FoundlyColors.mutedText,
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -94,7 +98,9 @@ class _FoundlyBottomNavState extends State<FoundlyBottomNav> {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: selected ? Colors.white : FoundlyColors.mutedText,
+                          color: selected
+                              ? Colors.white
+                              : FoundlyColors.mutedText,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -178,21 +184,55 @@ class _FoundlyDrawerState extends State<FoundlyDrawer> {
             const Divider(height: 1, color: FoundlyColors.border),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 children: [
-                  _item(context, Icons.people_outline, S.t('community'),
-                      route: '/community'),
-                  _item(context, Icons.local_offer_outlined, S.t('my_tags'),
-                      route: '/tags'),
-                  _item(context, Icons.qr_code_scanner, S.t('scan_portal'),
-                      route: '/tags/scan', push: true),
-                  _item(context, Icons.shopping_bag_outlined, S.t('store')),
-                  _item(context, Icons.chat_bubble_outline, S.t('chats'),
-                      badge: '2'),
-                  _item(context, Icons.person_outline, S.t('profile'),
-                      route: '/profile'),
-                  _item(context, Icons.card_giftcard, S.t('finder_reward'),
-                      route: '/rewards', push: true),
+                  _item(
+                    context,
+                    Icons.people_outline,
+                    S.t('community'),
+                    route: '/community',
+                  ),
+                  _item(
+                    context,
+                    Icons.local_offer_outlined,
+                    S.t('my_tags'),
+                    route: '/tags',
+                  ),
+                  _item(
+                    context,
+                    Icons.qr_code_scanner,
+                    S.t('scan_portal'),
+                    route: '/tags/scan',
+                    push: true,
+                  ),
+                  _item(
+                    context,
+                    Icons.shopping_bag_outlined,
+                    S.t('store'),
+                    route: '/store',
+                  ),
+                  _item(
+                    context,
+                    Icons.chat_bubble_outline,
+                    S.t('chats'),
+                    badge: '2',
+                  ),
+                  _item(
+                    context,
+                    Icons.person_outline,
+                    S.t('profile'),
+                    route: '/profile',
+                  ),
+                  _item(
+                    context,
+                    Icons.card_giftcard,
+                    S.t('finder_reward'),
+                    route: '/rewards',
+                    push: true,
+                  ),
                 ],
               ),
             ),

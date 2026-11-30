@@ -1,17 +1,39 @@
-
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
 import '../l10n/app_strings.dart';
 import '../theme/app_colors.dart';
 
 class FoundlyBottomNav extends StatelessWidget {
   final int currentIndex;
+
+  /// Optional override. When null, the bar navigates by itself using go_router.
   final ValueChanged<int>? onTap;
 
-  const FoundlyBottomNav({
-    super.key,
-    required this.currentIndex,
-    this.onTap,
-  });
+  const FoundlyBottomNav({super.key, required this.currentIndex, this.onTap});
+
+  /// Single place that decides where each tab goes.
+  /// 0 Community, 1 My tags, 2 Scan portal, 3 Store, 4 Profile.
+  static void goToTab(GoRouter router, int index) {
+    switch (index) {
+      case 0:
+        router.go('/community');
+        break;
+      case 1:
+        router.go('/tags');
+        break;
+      case 2:
+        // Full-screen scanner with its own close button, so push (not go).
+        router.push('/tags/scan');
+        break;
+      case 3:
+        router.go('/store');
+        break;
+      case 4:
+        router.go('/profile');
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,14 +65,7 @@ class FoundlyBottomNav extends StatelessWidget {
                   if (onTap != null) {
                     onTap!(i);
                   } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        duration: const Duration(seconds: 1),
-                        content: Text(
-                          '${items[i].$2} — ready for teammate integration',
-                        ),
-                      ),
-                    );
+                    goToTab(GoRouter.of(context), i);
                   }
                 },
                 borderRadius: BorderRadius.circular(14),
