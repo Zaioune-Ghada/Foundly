@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
 import '../../../core/widgets/foundly_drawer.dart';
+import '../../../core/widgets/foundly_notifications_button.dart';
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
 import '../models/tag.dart';
@@ -57,53 +58,11 @@ class MyTagsScreen extends StatelessWidget {
                 color: FoundlyColors.midnight,
               ),
             ),
-            actions: [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 14),
-                child: TextButton.icon(
-                  onPressed: () => context.push('/tags/scan'),
-                  icon: const Icon(Icons.add, size: 18, color: Colors.white),
-                  label: Text(
-                    S.t('tag_add'),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    backgroundColor: FoundlyColors.electric,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    minimumSize: const Size(0, 36),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            actions: const [FoundlyNotificationsButton(), SizedBox(width: 6)],
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             children: [
-              Text(
-                S.t('my_tags'),
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.9,
-                  color: FoundlyColors.midnight,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                S.t('tags_subtitle'),
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: FoundlyColors.mutedText,
-                ),
-              ),
-              const SizedBox(height: 18),
               const XpLevelCard(),
               const SizedBox(height: 16),
               if (tags.isEmpty)
@@ -119,6 +78,19 @@ class MyTagsScreen extends StatelessWidget {
                     onDelete: () => _confirmDelete(context, tags[index]),
                   ),
             ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => context.push('/tags/scan'),
+            backgroundColor: FoundlyColors.electric,
+            foregroundColor: Colors.white,
+            icon: const Icon(Icons.add, size: 20),
+            label: Text(
+              S.t('tag_add'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+            ),
           ),
           bottomNavigationBar: const FoundlyBottomNav(currentIndex: 1),
         );

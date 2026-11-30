@@ -20,7 +20,7 @@ class _SplashScreenState extends State<SplashScreen> {
     Future.delayed(const Duration(milliseconds: 1800), () {
       if (!mounted) return;
       final isLoggedIn = AuthService.instance.currentUserId != null;
-      context.go(isLoggedIn ? '/profile' : '/language');
+      context.go(isLoggedIn ? '/community' : '/language');
     });
   }
 
@@ -157,7 +157,7 @@ class LanguageScreen extends StatelessWidget {
                     label: '${S.t('continue')}  >',
                     onPressed: () {
                       if (AuthService.instance.currentUserId != null) {
-                        context.go('/profile');
+                        context.go('/community');
                       } else {
                         context.go('/login');
                       }

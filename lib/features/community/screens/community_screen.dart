@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
 import '../../../core/widgets/foundly_drawer.dart';
+import '../../../core/widgets/foundly_notifications_button.dart';
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
 import '../models/community_post.dart';
@@ -57,6 +58,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           drawer: FoundlyDrawer(user: drawerUser),
           appBar: AppBar(
             backgroundColor: FoundlyColors.ice,
+            centerTitle: false,
             elevation: 0,
             leading: Builder(
               builder: (ctx) => IconButton(
@@ -64,32 +66,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 icon: const Icon(Icons.menu, color: FoundlyColors.midnight),
               ),
             ),
-            actions: [
-              Stack(
-                children: [
-                  IconButton(
-                    onPressed: () => context.push('/notifications'),
-                    icon: const Icon(
-                      Icons.notifications_none,
-                      color: FoundlyColors.midnight,
-                    ),
-                  ),
-                  PositionedDirectional(
-                    end: 12,
-                    top: 12,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: FoundlyColors.electric,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
+            title: Text(
+              S.t('community'),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: FoundlyColors.midnight,
               ),
-              const SizedBox(width: 6),
-            ],
+            ),
+            actions: const [FoundlyNotificationsButton(), SizedBox(width: 6)],
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => context.push('/community/create'),
@@ -107,26 +92,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 110),
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: FoundlyColors.mist,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  S.t('community_overline'),
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1,
-                    color: FoundlyColors.electric,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
               Text(
                 S.t('community_title'),
                 style: const TextStyle(

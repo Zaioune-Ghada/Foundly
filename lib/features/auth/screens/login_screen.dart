@@ -30,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       await AuthService.instance.signIn(email: email, password: password);
-      if (mounted) context.go('/profile');
+      if (mounted) context.go('/community');
     } catch (e) {
       setState(() => _error = AuthService.instance.mapAuthError(e));
     } finally {
