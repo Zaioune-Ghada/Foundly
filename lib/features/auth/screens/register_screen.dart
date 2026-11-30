@@ -34,7 +34,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: password,
       );
-      if (mounted) context.go('/profile');
+      if (mounted) context.go('/community');
     } catch (e) {
       setState(() => _error = AuthService.instance.mapAuthError(e));
     } finally {

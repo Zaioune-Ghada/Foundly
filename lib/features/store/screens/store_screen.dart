@@ -5,8 +5,11 @@ import '../widgets/product_card.dart';
 import 'product_details_screen.dart';
 import 'checkout_screen.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/foundly_drawer.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
+import '../../../core/widgets/foundly_notifications_button.dart';
 
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
@@ -38,6 +41,7 @@ class StoreScreen extends StatelessWidget {
       // ==================== APP BAR ====================
       appBar: AppBar(
         backgroundColor: background,
+        centerTitle: false,
         elevation: 0,
         leading: Builder(
           builder: (ctx) => IconButton(
@@ -45,46 +49,15 @@ class StoreScreen extends StatelessWidget {
             onPressed: () => Scaffold.of(ctx).openDrawer(),
           ),
         ),
-        title: const Text(
-          'foundly',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
+        title: Text(
+          S.t('store'),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
             color: navy,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_active_outlined, color: blue),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Notifications coming soon!')),
-              );
-            },
-          ),
-
-          // CART
-          AnimatedBuilder(
-            animation: service,
-            builder: (context, _) {
-              return IconButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CheckoutScreen()),
-                  );
-                },
-                icon: Badge(
-                  label: Text('${service.cartCount}'),
-                  isLabelVisible: service.cartCount > 0,
-                  child: const Icon(Icons.shopping_bag_outlined, color: navy),
-                ),
-              );
-            },
-          ),
-
-          const SizedBox(width: 8),
-        ],
+        actions: const [FoundlyNotificationsButton(), SizedBox(width: 6)],
       ),
 
       // ==================== DRAWER ====================
@@ -96,18 +69,6 @@ class StoreScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'FOUNDLY STORE',
-              style: TextStyle(
-                fontSize: 10,
-                letterSpacing: 2,
-                fontWeight: FontWeight.w900,
-                color: blue,
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
             const Text(
               'Protect what matters',
               style: TextStyle(
@@ -288,6 +249,25 @@ class StoreScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+
+      floatingActionButton: AnimatedBuilder(
+        animation: service,
+        builder: (context, _) => FloatingActionButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+            );
+          },
+          backgroundColor: FoundlyColors.electric,
+          foregroundColor: Colors.white,
+          child: Badge(
+            label: Text('${service.cartCount}'),
+            isLabelVisible: service.cartCount > 0,
+            child: const Icon(Icons.shopping_bag_outlined),
+          ),
         ),
       ),
 

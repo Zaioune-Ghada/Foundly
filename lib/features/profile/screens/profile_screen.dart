@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 
 import '../../../core/widgets/foundly_drawer.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
+import '../../../core/widgets/foundly_notifications_button.dart';
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
 import '../services/profile_service.dart';
@@ -39,28 +40,9 @@ class ProfileScreen extends StatelessWidget {
             elevation: 0,
             centerTitle: false,
             leading: Builder(
-              builder: (ctx) => Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 14,
-                  top: 8,
-                  bottom: 8,
-                ),
-                child: InkWell(
-                  onTap: () => Scaffold.of(ctx).openDrawer(),
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: FoundlyColors.border),
-                    ),
-                    child: const Icon(
-                      Icons.menu,
-                      color: FoundlyColors.midnight,
-                      size: 20,
-                    ),
-                  ),
-                ),
+              builder: (ctx) => IconButton(
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
+                icon: const Icon(Icons.menu, color: FoundlyColors.midnight),
               ),
             ),
             title: Text(
@@ -71,6 +53,7 @@ class ProfileScreen extends StatelessWidget {
                 color: FoundlyColors.midnight,
               ),
             ),
+            actions: const [FoundlyNotificationsButton(), SizedBox(width: 6)],
           ),
           drawer: FoundlyDrawer(user: user, selectedIndex: 4),
           body: ListView(
