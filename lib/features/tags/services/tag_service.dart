@@ -1,21 +1,52 @@
-import 'package:flutter/foundation.dart';
+import "dart:async";
+import "dart:math";
 
-import '../models/tag.dart';
-import '../models/tag_enums.dart';
+import "package:cloud_firestore/cloud_firestore.dart";
+import "package:flutter/foundation.dart";
 
-/// In-memory tag store used while the backend is being wired.
-///
-/// The public surface is the one the Firestore implementation will keep, so
-/// swapping the body of these methods is the only change needed later.
+import "../../../core/services/firebase_bootstrap.dart";
+import "../models/tag.dart";
+import "../models/tag_enums.dart";
+
 class TagService extends ChangeNotifier {
   TagService._();
   static final TagService instance = TagService._();
 
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
   final List<Tag> _tags = <Tag>[];
-  final Set<String> _seededOwners = <String>{};
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
+  String? _listeningOwnerId;
+
+  CollectionReference<Map<String, dynamic>> get _tagsRef =>
+      _db.collection("tags");
+
+  void _listenForOwner(String ownerId) {
+    if (ownerId.isEmpty || _listeningOwnerId == ownerId) return;
+    _listeningOwnerId = ownerId;
+    _sub?.cancel();
+
+    FirebaseBootstrap.ensure().then((_) {
+      _sub = _tagsRef.where("ownerId", isEqualTo: ownerId).snapshots().listen((
+        snap,
+      ) {
+        final localBytes = <String, Uint8List?>{
+          for (final t in _tags) t.id: t.photoBytes,
+        };
+        _tags
+          ..clear()
+          ..addAll(
+            snap.docs.map((doc) {
+              final parsed = Tag.fromMap(doc.id, doc.data());
+              return parsed.copyWith(photoBytes: localBytes[doc.id]);
+            }),
+          );
+        notifyListeners();
+      });
+    });
+  }
 
   List<Tag> tagsFor(String ownerId) {
-    _ensureSeeded(ownerId);
+    _listenForOwner(ownerId);
     final owned = _tags.where((tag) => tag.ownerId == ownerId).toList();
     owned.sort(
       (a, b) => (b.createdAt ?? DateTime(2000)).compareTo(
@@ -32,6 +63,14 @@ class TagService extends ChangeNotifier {
     return null;
   }
 
+  Future<Tag?> fetchById(String tagId) async {
+    await FirebaseBootstrap.ensure();
+    final doc = await _tagsRef.doc(tagId).get();
+    final data = doc.data();
+    if (!doc.exists || data == null) return null;
+    return Tag.fromMap(doc.id, data);
+  }
+
   Future<Tag> createTag({
     required String ownerId,
     required String itemName,
@@ -42,14 +81,15 @@ class TagService extends ChangeNotifier {
     bool allowLocation = true,
     bool showFirstName = false,
   }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await FirebaseBootstrap.ensure();
 
     final id = (tagCode != null && tagCode.trim().isNotEmpty)
         ? normaliseCode(tagCode)
-        : _generateId();
+        : await _generateUniqueId();
 
-    if (_tags.any((tag) => tag.id == id)) {
-      throw StateError('tag_exists');
+    final existing = await _tagsRef.doc(id).get();
+    if (existing.exists) {
+      throw StateError("tag_exists");
     }
 
     final now = DateTime.now();
@@ -58,7 +98,7 @@ class TagService extends ChangeNotifier {
       ownerId: ownerId,
       itemName: itemName.trim(),
       category: category,
-      messageToFinder: (messageToFinder ?? '').trim().isEmpty
+      messageToFinder: (messageToFinder ?? "").trim().isEmpty
           ? null
           : messageToFinder!.trim(),
       photoBytes: photoBytes,
@@ -68,110 +108,74 @@ class TagService extends ChangeNotifier {
       updatedAt: now,
     );
 
+    await _tagsRef.doc(id).set(tag.toMap());
+    _tags.removeWhere((t) => t.id == id);
     _tags.insert(0, tag);
     notifyListeners();
     return tag;
   }
 
   Future<void> updateStatus(String tagId, TagStatus status) async {
+    await FirebaseBootstrap.ensure();
+    final now = DateTime.now();
+    await _tagsRef.doc(tagId).update({
+      "status": status.key,
+      "updatedAt": Timestamp.fromDate(now),
+    });
     final index = _tags.indexWhere((tag) => tag.id == tagId);
-    if (index == -1) return;
-    _tags[index] = _tags[index].copyWith(
-      status: status,
-      updatedAt: DateTime.now(),
-    );
-    notifyListeners();
+    if (index != -1) {
+      _tags[index] = _tags[index].copyWith(status: status, updatedAt: now);
+      notifyListeners();
+    }
   }
 
-  /// Attaches or replaces the picture shown on the tag card and its details.
   Future<void> setPhoto(String tagId, Uint8List bytes) async {
     final index = _tags.indexWhere((tag) => tag.id == tagId);
-    if (index == -1) return;
-    _tags[index] = _tags[index].copyWith(
-      photoBytes: bytes,
-      updatedAt: DateTime.now(),
-    );
-    notifyListeners();
+    if (index != -1) {
+      _tags[index] = _tags[index].copyWith(
+        photoBytes: bytes,
+        updatedAt: DateTime.now(),
+      );
+      notifyListeners();
+    }
   }
 
   Future<void> deleteTag(String tagId) async {
+    await FirebaseBootstrap.ensure();
+    await _tagsRef.doc(tagId).delete();
     _tags.removeWhere((tag) => tag.id == tagId);
     notifyListeners();
   }
 
-  /// Used by the finder portal later; kept here so the demo can simulate a scan.
   Future<void> recordScan(String tagId, {String? place}) async {
-    final index = _tags.indexWhere((tag) => tag.id == tagId);
-    if (index == -1) return;
-    _tags[index] = _tags[index].copyWith(
-      lastScanAt: DateTime.now(),
-      lastScanPlace: place,
-      updatedAt: DateTime.now(),
-    );
-    notifyListeners();
+    await FirebaseBootstrap.ensure();
+    final now = DateTime.now();
+    await _tagsRef.doc(tagId).update({
+      "lastScanAt": Timestamp.fromDate(now),
+      "lastScanPlace": place,
+      "updatedAt": Timestamp.fromDate(now),
+    });
   }
 
   static String normaliseCode(String raw) {
-    var code = raw.trim().toUpperCase().replaceAll(' ', '');
-    if (!code.startsWith('TAG-')) code = 'TAG-$code';
+    var code = raw.trim().toUpperCase().replaceAll(" ", "");
+    if (!code.startsWith("TAG-")) code = "TAG-$code";
     return code;
   }
 
-  static const String _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  static const String _alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-  String _generateId() {
-    final random = _secureRandom();
+  Future<String> _generateUniqueId() async {
+    final random = Random.secure();
     for (var attempt = 0; attempt < 20; attempt++) {
       final body = List.generate(
         8,
         (_) => _alphabet[random.nextInt(_alphabet.length)],
       ).join();
-      final candidate = 'TAG-$body';
-      if (_tags.every((tag) => tag.id != candidate)) return candidate;
+      final candidate = "TAG-$body";
+      final snap = await _tagsRef.doc(candidate).get();
+      if (!snap.exists) return candidate;
     }
-    throw StateError('could_not_allocate_tag_id');
-  }
-
-  static _Random _secureRandom() => _Random();
-
-  void _ensureSeeded(String ownerId) {
-    if (!_seededOwners.add(ownerId)) return;
-    final now = DateTime.now();
-    _tags.addAll(<Tag>[
-      Tag(
-        id: 'TAG-MVUAAD6E',
-        ownerId: ownerId,
-        itemName: 'My phone',
-        category: TagCategory.phones,
-        status: TagStatus.protected,
-        createdAt: now.subtract(const Duration(days: 12)),
-      ),
-      Tag(
-        id: 'TAG-MVUAA360',
-        ownerId: ownerId,
-        itemName: 'Kitty',
-        category: TagCategory.pets,
-        status: TagStatus.recovered,
-        createdAt: now.subtract(const Duration(days: 30)),
-      ),
-      Tag(
-        id: 'TAG-MVUAB172',
-        ownerId: ownerId,
-        itemName: 'Backpack',
-        category: TagCategory.bags,
-        status: TagStatus.protected,
-        createdAt: now.subtract(const Duration(days: 45)),
-      ),
-    ]);
-  }
-}
-
-/// Tiny wrapper so the demo does not depend on `dart:math` imports everywhere.
-class _Random {
-  int _state = DateTime.now().microsecondsSinceEpoch;
-
-  int nextInt(int max) {
-    _state = (_state * 1103515245 + 12345) & 0x7fffffff;
-    return _state % max;
+    throw StateError("could_not_allocate_tag_id");
   }
 }

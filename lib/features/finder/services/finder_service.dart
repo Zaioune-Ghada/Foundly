@@ -1,5 +1,7 @@
+import "package:cloud_firestore/cloud_firestore.dart";
 
-import '../models/found_report.dart';
+import "../../../core/services/firebase_bootstrap.dart";
+import "../models/found_report.dart";
 
 class PublicFoundItem {
   final String tagId;
@@ -20,43 +22,78 @@ class PublicFoundItem {
 }
 
 class FinderService {
-  // DEMO DATA - replace with backend data later.
-  static const Map<String, PublicFoundItem> _demoItems = {
-    'TKQ2-9XMA': PublicFoundItem(
-      tagId: 'TKQ2-9XMA',
-      name: 'Max',
-      description: 'Help Max get home safely. '
-          'The owner’s details stay private.',
-      imageUrl: '',
-      category: 'Pet',
-      ownerDisplayName: 'Max’s owner',
-    ),
-    'DEMO-001': PublicFoundItem(
-      tagId: 'DEMO-001',
-      name: 'Lost Backpack',
-      description: 'This backpack belongs to someone '
-          'who registered it with Foundly.',
-      imageUrl: '',
-      category: 'Personal item',
-      ownerDisplayName: 'Item owner',
-    ),
-  };
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   Future<PublicFoundItem?> getPublicItem(String tagId) async {
-    // Simulate loading.
-    await Future.delayed(const Duration(milliseconds: 400));
+    await FirebaseBootstrap.ensure();
+    final clean = tagId.trim().toUpperCase();
+    if (clean.isEmpty) return null;
 
-    return _demoItems[tagId];
+    var snap = await _db.collection("tags").doc(clean).get();
+    if (!snap.exists && !clean.startsWith("TAG-")) {
+      snap = await _db.collection("tags").doc("TAG-$clean").get();
+    }
+    final data = snap.data();
+    if (!snap.exists || data == null) return null;
+
+    final itemName = (data["itemName"] ?? "Foundly Item") as String;
+    final rawMsg = (data["messageToFinder"] ?? "") as String;
+    final showFirstName = (data["showFirstName"] ?? false) as bool;
+    final ownerId = (data["ownerId"] ?? "") as String;
+
+    var ownerLabel = "$itemName’s owner";
+    if (showFirstName && ownerId.isNotEmpty) {
+      final userSnap = await _db.collection("users").doc(ownerId).get();
+      final fullName = (userSnap.data()?["name"] ?? "") as String;
+      final first = fullName.trim().split(RegExp(r"\s+")).first;
+      if (first.isNotEmpty) ownerLabel = first;
+    }
+
+    return PublicFoundItem(
+      tagId: snap.id,
+      name: itemName,
+      description: rawMsg.isNotEmpty
+          ? rawMsg
+          : "Help $itemName get back safely. The owner’s details stay private.",
+      imageUrl: (data["photoUrl"] ?? "") as String,
+      category: (data["category"] ?? "Personal item") as String,
+      ownerDisplayName: ownerLabel,
+    );
   }
 
   Future<bool> submitFoundReport(FoundReport report) async {
-    // DEMO: no database storage yet.
-    await Future.delayed(const Duration(milliseconds: 500));
+    await FirebaseBootstrap.ensure();
+    final clean = report.tagId.trim().toUpperCase();
+    var docId = clean;
+    var tagSnap = await _db.collection("tags").doc(clean).get();
+    if (!tagSnap.exists && !clean.startsWith("TAG-")) {
+      final prefixed = "TAG-$clean";
+      final altSnap = await _db.collection("tags").doc(prefixed).get();
+      if (altSnap.exists) {
+        tagSnap = altSnap;
+        docId = prefixed;
+      }
+    }
 
-    print('Found report submitted:');
-    print('Tag ID: ${report.tagId}');
-    print('Location: ${report.location}');
-    print('Message: ${report.message}');
+    final ownerId = (tagSnap.data()?["ownerId"] ?? "") as String;
+    final now = Timestamp.fromDate(report.createdAt);
+
+    await _db.collection("found_reports").add({
+      "tagId": docId,
+      "ownerId": ownerId,
+      "location": report.location,
+      "message": report.message,
+      "createdAt": now,
+    });
+
+    if (tagSnap.exists) {
+      await _db.collection("tags").doc(docId).update({
+        "lastScanAt": now,
+        if (report.location != null && report.location!.trim().isNotEmpty)
+          "lastScanPlace": report.location!.trim(),
+        "updatedAt": now,
+      });
+    }
 
     return true;
   }
