@@ -649,7 +649,7 @@ class FinderRewardScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '\$xp XP',
+                      '$xp XP',
                       style: TextStyle(
                         fontSize: 30,
                         fontWeight: FontWeight.w800,
@@ -671,7 +671,7 @@ class FinderRewardScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '\$remaining XP to \$nextTitle',
+                  '$remaining XP to $nextTitle',
                   style: TextStyle(fontSize: 11.5, color: Colors.white70),
                 ),
               ],
