@@ -1,9 +1,16 @@
+import '../../auth/services/auth_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 
-PreferredSizeWidget _subAppBar(BuildContext context, String title, {Widget? trailing}) {
+PreferredSizeWidget _subAppBar(
+  BuildContext context,
+  String title, {
+  Widget? trailing,
+}) {
   return AppBar(
     backgroundColor: FoundlyColors.ice,
     elevation: 0,
@@ -19,7 +26,11 @@ PreferredSizeWidget _subAppBar(BuildContext context, String title, {Widget? trai
             shape: BoxShape.circle,
             border: Border.all(color: FoundlyColors.border),
           ),
-          child: const Icon(Icons.chevron_left, color: FoundlyColors.midnight, size: 22),
+          child: const Icon(
+            Icons.chevron_left,
+            color: FoundlyColors.midnight,
+            size: 22,
+          ),
         ),
       ),
     ),
@@ -101,7 +112,10 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 11.5, color: FoundlyColors.mutedText),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: FoundlyColors.mutedText,
+                    ),
                   ),
                 ],
               ),
@@ -169,13 +183,20 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: FoundlyColors.danger.withValues(alpha: 0.1),
-                  child: const Icon(Icons.block, color: FoundlyColors.danger, size: 18),
+                  child: const Icon(
+                    Icons.block,
+                    color: FoundlyColors.danger,
+                    size: 18,
+                  ),
                 ),
                 title: const Text(
                   'Anonymous member #4821',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text('Blocked 3 Nov', style: TextStyle(fontSize: 11.5)),
+                subtitle: const Text(
+                  'Blocked 3 Nov',
+                  style: TextStyle(fontSize: 11.5),
+                ),
                 trailing: TextButton(
                   onPressed: () => setState(() => _blockedVisible = false),
                   child: Text(
@@ -200,16 +221,25 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                   color: FoundlyColors.mist,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(Icons.download_outlined, color: FoundlyColors.electric, size: 20),
+                child: const Icon(
+                  Icons.download_outlined,
+                  color: FoundlyColors.electric,
+                  size: 20,
+                ),
               ),
               title: Text(
                 S.t('download_data'),
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Preparing your Foundly data archive...')),
+                  const SnackBar(
+                    content: Text('Preparing your Foundly data archive...'),
+                  ),
                 );
               },
             ),
@@ -223,7 +253,11 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                   color: FoundlyColors.danger.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(Icons.delete_outline, color: FoundlyColors.danger, size: 20),
+                child: const Icon(
+                  Icons.delete_outline,
+                  color: FoundlyColors.danger,
+                  size: 20,
+                ),
               ),
               title: Text(
                 S.t('delete_account'),
@@ -233,10 +267,15 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                   color: FoundlyColors.danger,
                 ),
               ),
-              trailing: const Icon(Icons.chevron_right, color: FoundlyColors.danger),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: FoundlyColors.danger,
+              ),
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Account deletion request submitted.')),
+                  const SnackBar(
+                    content: Text('Account deletion request submitted.'),
+                  ),
                 );
               },
             ),
@@ -260,9 +299,30 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final orders = [
-      ('FND-0042', 'Pet collar tag, Keychain tag', 'Today', '200 DZD', 'REQUESTED', FoundlyColors.electric),
-      ('FND-0031', 'Phone sticker x 1', '2 Nov', '50 XP', 'OUT FOR DELIVERY', FoundlyColors.warning),
-      ('FND-0019', 'Family pack · 5 tags', '18 Oct', '400 DZD', 'DELIVERED', FoundlyColors.success),
+      (
+        'FND-0042',
+        'Pet collar tag, Keychain tag',
+        'Today',
+        '200 DZD',
+        'REQUESTED',
+        FoundlyColors.electric,
+      ),
+      (
+        'FND-0031',
+        'Phone sticker x 1',
+        '2 Nov',
+        '50 XP',
+        'OUT FOR DELIVERY',
+        FoundlyColors.warning,
+      ),
+      (
+        'FND-0019',
+        'Family pack · 5 tags',
+        '18 Oct',
+        '400 DZD',
+        'DELIVERED',
+        FoundlyColors.success,
+      ),
     ];
 
     final filtered = orders.where((o) {
@@ -312,7 +372,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: o.$6.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(999),
@@ -331,7 +394,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                     const SizedBox(height: 6),
                     Text(
                       o.$2,
-                      style: const TextStyle(fontSize: 13, color: FoundlyColors.midnight),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: FoundlyColors.midnight,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -339,7 +405,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                       children: [
                         Text(
                           o.$3,
-                          style: const TextStyle(fontSize: 11.5, color: FoundlyColors.mutedText),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: FoundlyColors.mutedText,
+                          ),
                         ),
                         Text(
                           o.$4,
@@ -365,12 +434,19 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.local_shipping_outlined, color: FoundlyColors.electric, size: 18),
+                const Icon(
+                  Icons.local_shipping_outlined,
+                  color: FoundlyColors.electric,
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     S.t('delivery_note'),
-                    style: const TextStyle(fontSize: 12, color: FoundlyColors.midnight),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: FoundlyColors.midnight,
+                    ),
                   ),
                 ),
               ],
@@ -398,7 +474,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: selected ? FoundlyColors.midnight : FoundlyColors.mutedText,
+              color: selected
+                  ? FoundlyColors.midnight
+                  : FoundlyColors.mutedText,
             ),
           ),
         ),
@@ -431,11 +509,17 @@ class NotificationsScreen extends StatelessWidget {
                       children: [
                         Text(
                           'Your tag "My phone" was scanned',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         Text(
                           'A finder shared an approximate location. Tap to reply.',
-                          style: TextStyle(fontSize: 12, color: FoundlyColors.mutedText),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: FoundlyColors.mutedText,
+                          ),
                         ),
                       ],
                     ),
@@ -497,9 +581,15 @@ class NotificationsScreen extends StatelessWidget {
           ),
           child: Icon(icon, color: color, size: 20),
         ),
-        title: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+        ),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-        trailing: Text(time, style: const TextStyle(fontSize: 11, color: FoundlyColors.mutedText)),
+        trailing: Text(
+          time,
+          style: const TextStyle(fontSize: 11, color: FoundlyColors.mutedText),
+        ),
       ),
     );
   }
@@ -510,11 +600,18 @@ class FinderRewardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final xp = AuthService.instance.currentUser?.xp ?? 0;
+    final nextGoal = xp < 100 ? 100 : (xp < 300 ? 300 : 600);
+    final nextTitle = xp < 100
+        ? 'Helper'
+        : (xp < 300 ? 'Guardian' : 'Champion');
+    final remaining = (nextGoal - xp).clamp(0, 600);
+    final progress = (xp / nextGoal).clamp(0.0, 1.0);
     final levels = [
-      ('New protector', '0 XP', true),
-      ('Helper', '100 XP', false),
-      ('Guardian', '300 XP', false),
-      ('Champion', '600 XP', false),
+      ('New protector', '0 XP', xp >= 0),
+      ('Helper', '100 XP', xp >= 100),
+      ('Guardian', '300 XP', xp >= 300),
+      ('Champion', '600 XP', xp >= 600),
     ];
 
     return Scaffold(
@@ -527,7 +624,11 @@ class FinderRewardScreen extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [FoundlyColors.midnight, FoundlyColors.royal, FoundlyColors.electric],
+                colors: [
+                  FoundlyColors.midnight,
+                  FoundlyColors.royal,
+                  FoundlyColors.electric,
+                ],
               ),
               borderRadius: BorderRadius.circular(20),
             ),
@@ -544,12 +645,16 @@ class FinderRewardScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Row(
+                Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '120 XP',
-                      style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white),
+                      '\$xp XP',
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                     Icon(Icons.card_giftcard, color: Colors.white, size: 28),
                   ],
@@ -558,15 +663,15 @@ class FinderRewardScreen extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(999),
                   child: LinearProgressIndicator(
-                    value: 0.4,
+                    value: progress,
                     minHeight: 6,
                     backgroundColor: Colors.white.withValues(alpha: 0.2),
                     color: FoundlyColors.sky,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  '180 XP to Guardian',
+                Text(
+                  '\$remaining XP to \$nextTitle',
                   style: TextStyle(fontSize: 11.5, color: Colors.white70),
                 ),
               ],
@@ -596,13 +701,18 @@ class FinderRewardScreen extends StatelessWidget {
                         children: [
                           Icon(
                             lvl.$3 ? Icons.stars : Icons.star_border,
-                            color: lvl.$3 ? FoundlyColors.electric : FoundlyColors.mutedText,
+                            color: lvl.$3
+                                ? FoundlyColors.electric
+                                : FoundlyColors.mutedText,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               lvl.$1,
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           Text(
@@ -624,10 +734,19 @@ class FinderRewardScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.access_time, color: FoundlyColors.warning),
-              title: const Text('1 reward pending', style: TextStyle(fontWeight: FontWeight.w700)),
+              leading: const Icon(
+                Icons.access_time,
+                color: FoundlyColors.warning,
+              ),
+              title: const Text(
+                '1 reward pending',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               trailing: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: FoundlyColors.warning.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),

@@ -1,65 +1,164 @@
-import 'package:flutter/foundation.dart';
-import '../models/app_user.dart';
+import "dart:async";
+
+import "package:cloud_firestore/cloud_firestore.dart";
+import "package:firebase_auth/firebase_auth.dart";
+import "package:flutter/foundation.dart";
+
+import "../../../core/services/firebase_bootstrap.dart";
+import "../models/app_user.dart";
 
 class AuthService extends ChangeNotifier {
-  AuthService._();
+  AuthService._() {
+    _initAuthListener();
+  }
+
   static final AuthService instance = AuthService._();
 
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
   AppUser? _currentUser;
+  StreamSubscription? _authSub;
 
   AppUser? get currentUser => _currentUser;
-  String? get currentUserId => _currentUser?.id;
+  String? get currentUserId => _currentUser?.id ?? _auth.currentUser?.uid;
 
-  Future<AppUser> register({
+  DocumentReference _userDoc(String uid) {
+    return _db.collection("users").doc(uid);
+  }
+
+  void _initAuthListener() {
+    FirebaseBootstrap.ensure().then((_) {
+      _authSub?.cancel();
+      _authSub = _auth.authStateChanges().listen((User? firebaseUser) async {
+        if (firebaseUser == null) {
+          _currentUser = null;
+          notifyListeners();
+          return;
+        }
+        await _loadOrCreateUserDoc(firebaseUser);
+      });
+    });
+  }
+
+  Future _loadOrCreateUserDoc(User firebaseUser) async {
+    final docRef = _userDoc(firebaseUser.uid);
+    final snap = await docRef.get();
+    final data = snap.data() as Map?;
+
+    if (snap.exists && data != null) {
+      _currentUser = AppUser.fromMap(snap.id, Map.from(data));
+    } else {
+      final fallbackName =
+          (firebaseUser.displayName?.trim().isNotEmpty ?? false)
+          ? firebaseUser.displayName!.trim()
+          : (firebaseUser.email?.split("@").first ?? "Foundly User");
+      final fallbackHandle =
+          "@${fallbackName.toLowerCase().replaceAll(RegExp(r"[^a-z0-9._]"), "")}";
+      fallbackName.toLowerCase().replaceAll(RegExp(r"[^a-z0-9._]"), "");
+
+      final newUser = AppUser(
+        id: firebaseUser.uid,
+        name: fallbackName,
+        username: fallbackHandle,
+        email: firebaseUser.email ?? "",
+        xp: 0,
+        createdAt: DateTime.now(),
+      );
+      await docRef.set(newUser.toMap());
+      _currentUser = newUser;
+    }
+    notifyListeners();
+  }
+
+  Future register({
     required String name,
     required String username,
     required String email,
     required String password,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    final cleanUsername = username.trim().startsWith('@')
+    await FirebaseBootstrap.ensure();
+
+    final cleanName = name.trim();
+    final cleanUsername = username.trim().startsWith("@")
         ? username.trim()
-        : '@${username.trim()}';
+        : "@${username.trim()}";
+    final cleanEmail = email.trim();
 
-    _currentUser = AppUser(
-      id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: cleanEmail,
+      password: password,
+    );
+
+    final uid = credential.user!.uid;
+    await credential.user!.updateDisplayName(cleanName);
+
+    final user = AppUser(
+      id: uid,
+      name: cleanName,
       username: cleanUsername,
-      email: email.trim(),
+      email: cleanEmail,
       xp: 0,
       createdAt: DateTime.now(),
     );
+
+    await _userDoc(uid).set(user.toMap());
+    _currentUser = user;
     notifyListeners();
-    return _currentUser!;
+    return user;
   }
 
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    _currentUser ??= AppUser(
-      id: 'usr_demo_01',
-      name: 'Maria Ines Raheb',
-      username: '@maria.r',
+  Future signIn({required String email, required String password}) async {
+    await FirebaseBootstrap.ensure();
+    final credential = await _auth.signInWithEmailAndPassword(
       email: email.trim(),
-      xp: 0,
-      createdAt: DateTime.now(),
+      password: password,
     );
-    notifyListeners();
+    if (credential.user != null) {
+      await _loadOrCreateUserDoc(credential.user!);
+    }
   }
 
-  Future<void> updateLocalUser(AppUser updated) async {
+  Future updateLocalUser(AppUser updated) async {
+    await FirebaseBootstrap.ensure();
+    await _userDoc(updated.id).set(updated.toMap(), SetOptions(merge: true));
     _currentUser = updated;
     notifyListeners();
   }
 
-  Future<void> signOut() async {
+  Future addXp(int delta) async {
+    final user = _currentUser;
+    if (user == null) return;
+    final nextXp = (user.xp + delta).clamp(0, 999999);
+    await updateLocalUser(user.copyWith(xp: nextXp));
+  }
+
+  Future signOut() async {
+    await FirebaseBootstrap.ensure();
+    await _auth.signOut();
     _currentUser = null;
     notifyListeners();
   }
 
   String mapAuthError(Object e) {
-    return 'Authentication failed. Please check your details and try again.';
+    if (e is FirebaseAuthException) {
+      switch (e.code) {
+        case "email-already-in-use":
+          return "This email is already registered.";
+        case "invalid-email":
+          return "Please enter a valid email address.";
+        case "weak-password":
+          return "Password must be at least 6 characters.";
+        case "user-not-found":
+        case "wrong-password":
+        case "invalid-credential":
+          return "Invalid email or password.";
+        case "too-many-requests":
+          return "Too many attempts. Please wait a moment and try again.";
+        case "network-request-failed":
+          return "Network error. Check your internet connection.";
+      }
+    }
+    return "Authentication failed. Please check your details and try again.";
   }
 }

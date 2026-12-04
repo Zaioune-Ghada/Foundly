@@ -57,7 +57,6 @@ class DefaultFirebaseOptions {
     projectId: 'foundly-mobile',
     storageBucket: 'foundly-mobile.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCdnNaKCZCgXmnnvpwfR3qmoDTMmbLS7y4',
     appId: '1:477126136938:ios:d122f7ce161c0a36c3a613',
@@ -67,7 +66,6 @@ class DefaultFirebaseOptions {
     iosClientId: '477126136938-ni1cq5k8pr5pmqiesc062jbbu5umcafq.apps.googleusercontent.com',
     iosBundleId: 'com.example.foundly',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyCdnNaKCZCgXmnnvpwfR3qmoDTMmbLS7y4',
     appId: '1:477126136938:ios:d122f7ce161c0a36c3a613',

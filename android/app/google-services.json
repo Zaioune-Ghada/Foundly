@@ -29,6 +29,13 @@
             {
               "client_id": "477126136938-0n34pmipl4mv2ljb69omdh63b1mk4c8o.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "477126136938-ni1cq5k8pr5pmqiesc062jbbu5umcafq.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.foundly"
+              }
             }
           ]
         }
