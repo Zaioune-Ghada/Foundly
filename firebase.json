@@ -1,1 +1,26 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"foundly-mobile","appId":"1:477126136938:android:74e6b66e21631fd7c3a613","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"foundly-mobile","configurations":{"android":"1:477126136938:android:74e6b66e21631fd7c3a613","ios":"1:477126136938:ios:d122f7ce161c0a36c3a613","macos":"1:477126136938:ios:d122f7ce161c0a36c3a613","web":"1:477126136938:web:1be51589f246de9ac3a613","windows":"1:477126136938:web:c0fa8ae793bb3436c3a613"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "foundly-mobile",
+          "appId": "1:477126136938:android:74e6b66e21631fd7c3a613",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "foundly-mobile",
+          "configurations": {
+            "android": "1:477126136938:android:74e6b66e21631fd7c3a613",
+            "ios": "1:477126136938:ios:d122f7ce161c0a36c3a613",
+            "web": "1:477126136938:web:1be51589f246de9ac3a613"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
