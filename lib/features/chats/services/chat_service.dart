@@ -1,158 +1,96 @@
-import 'package:flutter/foundation.dart';
+import "dart:async";
 
-import '../models/chat.dart';
-import '../models/message.dart';
+import "package:cloud_firestore/cloud_firestore.dart";
+import "package:firebase_auth/firebase_auth.dart";
+import "package:flutter/foundation.dart";
+
+import "../../../core/services/firebase_bootstrap.dart";
+import "../models/chat.dart";
+import "../models/message.dart";
 
 class ChatService extends ChangeNotifier {
-  ChatService._();
+  ChatService._() {
+    _init();
+  }
 
   static final ChatService instance = ChatService._();
 
-  final List<Chat> _chats = [
-    Chat(
-      id: 'chat_1',
-      participantName: 'Finder of "My phone"',
-      itemName: 'My phone',
-      role: 'Owner',
-      lastMessage: "I'm near the tram station.",
-      lastMessageTime: DateTime.now().subtract(
-        const Duration(minutes: 2),
-      ),
-      unreadCount: 2,
-      isUnread: true,
-      hasLocation: true,
-      messages: [
-        Message(
-          id: 'm1',
-          text: 'I found a blue phone near the Bab Ezzouar tram stop.',
-          timestamp: DateTime.now().subtract(
-            const Duration(minutes: 15),
-          ),
-          isMine: false,
-        ),
-        Message(
-          id: 'm2',
-          text: 'Thank you! Can we meet at the tram station?',
-          timestamp: DateTime.now().subtract(
-            const Duration(minutes: 10),
-          ),
-          isMine: true,
-        ),
-        Message(
-          id: 'm3',
-          text: "I'm near the tram station.",
-          timestamp: DateTime.now().subtract(
-            const Duration(minutes: 2),
-          ),
-          isMine: false,
-        ),
-      ],
-    ),
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final List<Chat> _chats = [];
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _chatSub;
 
-    Chat(
-      id: 'chat_2',
-      participantName: 'Anonymous owner',
-      itemName: 'Keys',
-      role: 'Finder',
-      lastMessage: 'Thank you again!',
-      lastMessageTime: DateTime.now().subtract(
-        const Duration(hours: 2),
-      ),
-      unreadCount: 0,
-      isUnread: false,
-      hasLocation: false,
-      messages: [
-        Message(
-          id: 'm4',
-          text: 'I found a set of keys near the library.',
-          timestamp: DateTime.now().subtract(
-            const Duration(hours: 3),
-          ),
-          isMine: true,
-        ),
-        Message(
-          id: 'm5',
-          text: 'Thank you again!',
-          timestamp: DateTime.now().subtract(
-            const Duration(hours: 2),
-          ),
-          isMine: false,
-        ),
-      ],
-    ),
+  CollectionReference<Map<String, dynamic>> get _chatsRef =>
+      _db.collection("chats");
 
-    Chat(
-      id: 'chat_3',
-      participantName: 'Finder of "Keys"',
-      itemName: 'Keys',
-      role: 'Owner',
-      lastMessage: 'I can meet tomorrow.',
-      lastMessageTime: DateTime.now().subtract(
-        const Duration(days: 1),
-      ),
-      unreadCount: 0,
-      isUnread: false,
-      hasLocation: false,
-      messages: [
-        Message(
-          id: 'm6',
-          text: 'I found your keys.',
-          timestamp: DateTime.now().subtract(
-            const Duration(days: 1, hours: 2),
-          ),
-          isMine: false,
-        ),
-        Message(
-          id: 'm7',
-          text: 'I can meet tomorrow.',
-          timestamp: DateTime.now().subtract(
-            const Duration(days: 1),
-          ),
-          isMine: true,
-        ),
-      ],
-    ),
+  void _init() {
+    FirebaseBootstrap.ensure().then((_) {
+      _authSub?.cancel();
+      _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        _chatSub?.cancel();
+        if (user == null) {
+          _chats.clear();
+          notifyListeners();
+          return;
+        }
+        _listenUserChats(user.uid);
+      });
+    });
+  }
 
-    Chat(
-      id: 'chat_4',
-      participantName: 'Anonymous member',
-      itemName: 'Black backpack',
-      role: 'Finder',
-      lastMessage: 'Is it still available at...',
-      lastMessageTime: DateTime.now().subtract(
-        const Duration(days: 2),
-      ),
-      unreadCount: 0,
-      isUnread: false,
-      hasLocation: false,
-      messages: [
-        Message(
-          id: 'm8',
-          text: 'I found a black backpack.',
-          timestamp: DateTime.now().subtract(
-            const Duration(days: 2, hours: 1),
-          ),
-          isMine: true,
-        ),
-        Message(
-          id: 'm9',
-          text: 'Is it still available at...',
-          timestamp: DateTime.now().subtract(
-            const Duration(days: 2),
-          ),
-          isMine: false,
-        ),
-      ],
-    ),
-  ];
+  void _listenUserChats(String uid) {
+    _chatSub = _chatsRef
+        .where("participantIds", arrayContains: uid)
+        .snapshots()
+        .listen((snap) async {
+          final loaded = <Chat>[];
+          for (final doc in snap.docs) {
+            final d = doc.data();
+            final msgSnap = await doc.reference
+                .collection("messages")
+                .orderBy("timestamp")
+                .get();
+            final msgs = msgSnap.docs.map((m) {
+              final md = m.data();
+              final ts = md["timestamp"];
+              return Message(
+                id: m.id,
+                text: (md["text"] ?? "") as String,
+                timestamp: ts is Timestamp ? ts.toDate() : DateTime.now(),
+                isMine: (md["senderId"] ?? "") == uid,
+              );
+            }).toList();
+
+            final lastTs = d["lastMessageTime"];
+            final unread = (d["unreadCount"] as num?)?.toInt() ?? 0;
+            loaded.add(
+              Chat(
+                id: doc.id,
+                participantName:
+                    (d["participantName"] ?? "Foundly Member") as String,
+                itemName: (d["itemName"] ?? "Item") as String,
+                role: (d["role"] ?? "Owner") as String,
+                lastMessage: (d["lastMessage"] ?? "") as String,
+                lastMessageTime: lastTs is Timestamp
+                    ? lastTs.toDate()
+                    : DateTime.now(),
+                unreadCount: unread,
+                isUnread: unread > 0,
+                hasLocation: (d["hasLocation"] ?? false) as bool,
+                messages: msgs,
+              ),
+            );
+          }
+          _chats
+            ..clear()
+            ..addAll(loaded);
+          notifyListeners();
+        });
+  }
 
   List<Chat> get chats {
     final result = List<Chat>.from(_chats);
-
-    result.sort(
-      (a, b) => b.lastMessageTime.compareTo(a.lastMessageTime),
-    );
-
+    result.sort((a, b) => b.lastMessageTime.compareTo(a.lastMessageTime));
     return result;
   }
 
@@ -164,22 +102,13 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  int get totalUnread {
-    return _chats.fold(
-      0,
-      (total, chat) => total + chat.unreadCount,
-    );
-  }
+  int get totalUnread => _chats.fold(0, (acc, chat) => acc + chat.unreadCount);
 
   void markAsRead(String chatId) {
-    final index = _chats.indexWhere(
-      (chat) => chat.id == chatId,
-    );
-
+    final index = _chats.indexWhere((chat) => chat.id == chatId);
     if (index == -1) return;
 
     final chat = _chats[index];
-
     if (chat.unreadCount == 0) return;
 
     _chats[index] = Chat(
@@ -194,42 +123,62 @@ class ChatService extends ChangeNotifier {
       hasLocation: chat.hasLocation,
       messages: chat.messages,
     );
-
     notifyListeners();
+
+    unawaited(_chatsRef.doc(chatId).update({"unreadCount": 0}));
   }
 
   void sendMessage(String chatId, String text) {
-    final index = _chats.indexWhere(
-      (chat) => chat.id == chatId,
-    );
+    final clean = text.trim();
+    final index = _chats.indexWhere((chat) => chat.id == chatId);
+    if (index == -1 || clean.isEmpty) return;
 
-    if (index == -1 || text.trim().isEmpty) return;
-
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? "";
+    final now = DateTime.now();
     final chat = _chats[index];
 
     final message = Message(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      text: text.trim(),
-      timestamp: DateTime.now(),
+      id: now.microsecondsSinceEpoch.toString(),
+      text: clean,
+      timestamp: now,
       isMine: true,
     );
 
-    final updatedMessages = List<Message>.from(chat.messages)
-      ..add(message);
+    final updatedMessages = List<Message>.from(chat.messages)..add(message);
 
     _chats[index] = Chat(
       id: chat.id,
       participantName: chat.participantName,
       itemName: chat.itemName,
       role: chat.role,
-      lastMessage: message.text,
-      lastMessageTime: message.timestamp,
+      lastMessage: clean,
+      lastMessageTime: now,
       unreadCount: chat.unreadCount,
       isUnread: chat.isUnread,
       hasLocation: chat.hasLocation,
       messages: updatedMessages,
     );
-
     notifyListeners();
+
+    unawaited(_persistMessage(chatId, uid, clean, now));
+  }
+
+  Future<void> _persistMessage(
+    String chatId,
+    String senderId,
+    String text,
+    DateTime now,
+  ) async {
+    await FirebaseBootstrap.ensure();
+    final ts = Timestamp.fromDate(now);
+    await _chatsRef.doc(chatId).collection("messages").add({
+      "senderId": senderId,
+      "text": text,
+      "timestamp": ts,
+    });
+    await _chatsRef.doc(chatId).update({
+      "lastMessage": text,
+      "lastMessageTime": ts,
+    });
   }
 }
