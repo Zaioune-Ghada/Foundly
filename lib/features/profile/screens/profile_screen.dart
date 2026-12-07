@@ -1,9 +1,10 @@
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
-
 import '../../../core/widgets/foundly_drawer.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
 import '../../../core/widgets/foundly_notifications_button.dart';
@@ -17,13 +18,18 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userId = AuthService.instance.currentUserId ?? 'usr_demo_01';
+    // Use the authenticated user's actual ID.
+    // Never use a demo ID for Firestore queries.
+    final userId = AuthService.instance.currentUserId;
+
+    final profileStream = userId == null
+        ? Stream<AppUser?>.value(null)
+        : ProfileService.instance.watchUserProfile(userId);
 
     return StreamBuilder<AppUser?>(
-      stream: ProfileService.instance.watchUserProfile(userId),
+      stream: profileStream,
       builder: (context, snapshot) {
-        final user =
-            snapshot.data ??
+        final user = snapshot.data ??
             AuthService.instance.currentUser ??
             const AppUser(
               id: 'usr_demo_01',
@@ -42,7 +48,10 @@ class ProfileScreen extends StatelessWidget {
             leading: Builder(
               builder: (ctx) => IconButton(
                 onPressed: () => Scaffold.of(ctx).openDrawer(),
-                icon: const Icon(Icons.menu, color: FoundlyColors.midnight),
+                icon: const Icon(
+                  Icons.menu,
+                  color: FoundlyColors.midnight,
+                ),
               ),
             ),
             title: Text(
@@ -53,16 +62,25 @@ class ProfileScreen extends StatelessWidget {
                 color: FoundlyColors.midnight,
               ),
             ),
-            actions: const [FoundlyNotificationsButton(), SizedBox(width: 6)],
+            actions: const [
+              FoundlyNotificationsButton(),
+              SizedBox(width: 6),
+            ],
           ),
           drawer: FoundlyDrawer(user: user, selectedIndex: 4),
           body: ListView(
             padding: const EdgeInsets.all(18),
             children: [
-              ProfileInfo(user: user),
+              _LiveProfileStats(
+                user: user,
+                userId: userId,
+              ),
               const SizedBox(height: 18),
               Padding(
-                padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
+                padding: const EdgeInsetsDirectional.only(
+                  start: 4,
+                  bottom: 8,
+                ),
                 child: Text(
                   S.t('account_prefs'),
                   style: const TextStyle(
@@ -81,19 +99,28 @@ class ProfileScreen extends StatelessWidget {
                       title: S.t('account'),
                       onTap: () => context.push('/profile/edit'),
                     ),
-                    const Divider(height: 1, color: FoundlyColors.border),
+                    const Divider(
+                      height: 1,
+                      color: FoundlyColors.border,
+                    ),
                     _SettingsRow(
                       icon: Icons.notifications_none,
                       title: S.t('notifications'),
                       onTap: () => context.push('/notifications'),
                     ),
-                    const Divider(height: 1, color: FoundlyColors.border),
+                    const Divider(
+                      height: 1,
+                      color: FoundlyColors.border,
+                    ),
                     _SettingsRow(
                       icon: Icons.lock_outline,
                       title: S.t('privacy_security'),
                       onTap: () => context.push('/privacy'),
                     ),
-                    const Divider(height: 1, color: FoundlyColors.border),
+                    const Divider(
+                      height: 1,
+                      color: FoundlyColors.border,
+                    ),
                     _SettingsRow(
                       icon: Icons.inventory_2_outlined,
                       title: S.t('order_history'),
@@ -104,7 +131,84 @@ class ProfileScreen extends StatelessWidget {
               ),
             ],
           ),
-          bottomNavigationBar: const FoundlyBottomNav(currentIndex: 4),
+          bottomNavigationBar: const FoundlyBottomNav(
+            currentIndex: 4,
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ------------------------------------------------------------
+// Live Firestore profile statistics
+// ------------------------------------------------------------
+
+class _LiveProfileStats extends StatelessWidget {
+  final AppUser user;
+  final String? userId;
+
+  const _LiveProfileStats({
+    required this.user,
+    required this.userId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (userId == null || userId!.isEmpty) {
+      return ProfileInfo(user: user);
+    }
+
+    final db = FirebaseFirestore.instance;
+
+    // Tags owned by the current user.
+    final tagsStream = db
+        .collection('tags')
+        .where('ownerId', isEqualTo: userId)
+        .snapshots();
+
+    // Orders placed by the current user.
+    final ordersStream = db
+        .collection('orders')
+        .where('userId', isEqualTo: userId)
+        .snapshots();
+
+    // Chats in which the current user participates.
+    final chatsStream = db
+        .collection('chats')
+        .where('participantIds', arrayContains: userId)
+        .snapshots();
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: tagsStream,
+      builder: (context, tagsSnapshot) {
+        final tagsCount = tagsSnapshot.data?.docs.length ?? 0;
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: ordersStream,
+          builder: (context, ordersSnapshot) {
+            final ordersCount = ordersSnapshot.data?.docs.length ?? 0;
+
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: chatsStream,
+              builder: (context, chatsSnapshot) {
+                // Count only successfully confirmed returns.
+                final returnsCount = chatsSnapshot.data?.docs
+                        .where(
+                          (doc) => doc.data()['status'] == 'returned',
+                        )
+                        .length ??
+                    0;
+
+                return ProfileInfo(
+                  user: user,
+                  tagsCount: tagsCount,
+                  returnsCount: returnsCount,
+                  ordersCount: ordersCount,
+                );
+              },
+            );
+          },
         );
       },
     );
@@ -133,7 +237,11 @@ class _SettingsRow extends StatelessWidget {
           color: FoundlyColors.mist,
           borderRadius: BorderRadius.circular(11),
         ),
-        child: Icon(icon, size: 19, color: FoundlyColors.electric),
+        child: Icon(
+          icon,
+          size: 19,
+          color: FoundlyColors.electric,
+        ),
       ),
       title: Text(
         title,

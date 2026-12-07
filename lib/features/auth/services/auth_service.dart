@@ -19,11 +19,19 @@ class AuthService extends ChangeNotifier {
 
   AppUser? _currentUser;
   StreamSubscription? _authSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
 
   AppUser? get currentUser => _currentUser;
-  String? get currentUserId => _currentUser?.id ?? _auth.currentUser?.uid;
 
-  DocumentReference _userDoc(String uid) {
+  /// Anonymous finders do not count as logged-in app users.
+  String? get currentUserId {
+    if (_currentUser != null) return _currentUser!.id;
+    final u = _auth.currentUser;
+    if (u == null || u.isAnonymous) return null;
+    return u.uid;
+  }
+
+  DocumentReference<Map<String, dynamic>> _userDoc(String uid) {
     return _db.collection("users").doc(uid);
   }
 
@@ -31,7 +39,9 @@ class AuthService extends ChangeNotifier {
     FirebaseBootstrap.ensure().then((_) {
       _authSub?.cancel();
       _authSub = _auth.authStateChanges().listen((User? firebaseUser) async {
-        if (firebaseUser == null) {
+        _userSub?.cancel();
+        _userSub = null;
+        if (firebaseUser == null || firebaseUser.isAnonymous) {
           _currentUser = null;
           notifyListeners();
           return;
@@ -41,13 +51,24 @@ class AuthService extends ChangeNotifier {
     });
   }
 
+  /// Keeps _currentUser in sync with users/{uid} (live XP, profile edits).
+  void _listenToUser(DocumentReference<Map<String, dynamic>> ref) {
+    _userSub?.cancel();
+    _userSub = ref.snapshots().listen((snap) {
+      final data = snap.data();
+      if (!snap.exists || data == null) return;
+      _currentUser = AppUser.fromMap(snap.id, data);
+      notifyListeners();
+    });
+  }
+
   Future _loadOrCreateUserDoc(User firebaseUser) async {
     final docRef = _userDoc(firebaseUser.uid);
     final snap = await docRef.get();
-    final data = snap.data() as Map?;
+    final data = snap.data();
 
     if (snap.exists && data != null) {
-      _currentUser = AppUser.fromMap(snap.id, Map.from(data));
+      _currentUser = AppUser.fromMap(snap.id, data);
     } else {
       final fallbackName =
           (firebaseUser.displayName?.trim().isNotEmpty ?? false)
@@ -55,7 +76,6 @@ class AuthService extends ChangeNotifier {
           : (firebaseUser.email?.split("@").first ?? "Foundly User");
       final fallbackHandle =
           "@${fallbackName.toLowerCase().replaceAll(RegExp(r"[^a-z0-9._]"), "")}";
-      fallbackName.toLowerCase().replaceAll(RegExp(r"[^a-z0-9._]"), "");
 
       final newUser = AppUser(
         id: firebaseUser.uid,
@@ -69,6 +89,7 @@ class AuthService extends ChangeNotifier {
       _currentUser = newUser;
     }
     notifyListeners();
+    _listenToUser(docRef);
   }
 
   Future register({
@@ -105,6 +126,7 @@ class AuthService extends ChangeNotifier {
     await _userDoc(uid).set(user.toMap());
     _currentUser = user;
     notifyListeners();
+    _listenToUser(_userDoc(uid));
     return user;
   }
 
@@ -135,6 +157,8 @@ class AuthService extends ChangeNotifier {
 
   Future signOut() async {
     await FirebaseBootstrap.ensure();
+    _userSub?.cancel();
+    _userSub = null;
     await _auth.signOut();
     _currentUser = null;
     notifyListeners();

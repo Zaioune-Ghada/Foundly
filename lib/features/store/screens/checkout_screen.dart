@@ -25,6 +25,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _addressController = TextEditingController();
 
   PaymentMethod _paymentMethod = PaymentMethod.dzd;
+  bool _isSubmitting = false;
 
   final StoreService service = StoreService.instance;
 
@@ -70,23 +71,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _sectionTitle('Cart items'),
-
             const SizedBox(height: 14),
 
             ...service.cart.map((item) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: CartItemWidget(
-                  item: item,
-                  onIncrease: () {
-                    service.increaseQuantity(item.product.id);
-                  },
-                  onDecrease: () {
-                    service.decreaseQuantity(item.product.id);
-                  },
-                  onRemove: () {
-                    service.removeFromCart(item.product.id);
-                  },
+                child: AbsorbPointer(
+                  absorbing: _isSubmitting,
+                  child: CartItemWidget(
+                    item: item,
+                    onIncrease: () {
+                      if (!_isSubmitting) {
+                        service.increaseQuantity(item.product.id);
+                      }
+                    },
+                    onDecrease: () {
+                      if (!_isSubmitting) {
+                        service.decreaseQuantity(item.product.id);
+                      }
+                    },
+                    onRemove: () {
+                      if (!_isSubmitting) {
+                        service.removeFromCart(item.product.id);
+                      }
+                    },
+                  ),
                 ),
               );
             }),
@@ -94,25 +103,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const SizedBox(height: 20),
 
             _sectionTitle('Pay with'),
-
             const SizedBox(height: 12),
-
             _paymentSelector(),
 
             const SizedBox(height: 20),
 
             _sectionTitle('Delivery'),
-
             const SizedBox(height: 12),
-
             _deliveryForm(),
 
             const SizedBox(height: 15),
-
             _privacyBanner(),
 
             const SizedBox(height: 20),
-
             _summary(),
 
             const SizedBox(height: 20),
@@ -121,23 +124,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               width: double.infinity,
               height: 56,
               child: ElevatedButton(
-                onPressed: _submitOrder,
+                onPressed: _isSubmitting ? null : _submitOrder,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: blue,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: blue.withValues(alpha: 0.6),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                   ),
                 ),
-                child: Text(
-                  _paymentMethod == PaymentMethod.dzd
-                      ? 'Send order request · ${service.totalDzd} DZD'
-                      : 'Send order request · ${service.totalXp} XP',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 23,
+                        width: 23,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : Text(
+                        _paymentMethod == PaymentMethod.dzd
+                            ? 'Send order request · ${service.totalDzd} DZD'
+                            : 'Send order request · ${service.totalXp} XP',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
               ),
             ),
 
@@ -187,7 +200,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final selected = _paymentMethod == method;
 
     return InkWell(
-      onTap: enabled
+      onTap: enabled && !_isSubmitting
           ? () {
               setState(() {
                 _paymentMethod = method;
@@ -265,18 +278,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             hint: 'Your full name',
             icon: Icons.person_outline,
           ),
-
           const SizedBox(height: 14),
-
           _field(
             controller: _wilayaController,
             label: 'Wilaya',
             hint: 'e.g. Algiers',
             icon: Icons.location_city_outlined,
           ),
-
           const SizedBox(height: 14),
-
           _field(
             controller: _phoneController,
             label: 'Phone',
@@ -284,9 +293,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
           ),
-
           const SizedBox(height: 14),
-
           _field(
             controller: _addressController,
             label: 'Street, building, landmark',
@@ -311,6 +318,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
+      enabled: !_isSubmitting,
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
           return '$label is required';
@@ -408,7 +416,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _summaryRow(String label, String value, {bool bold = false}) {
+  Widget _summaryRow(
+    String label,
+    String value, {
+    bool bold = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -483,7 +495,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  void _submitOrder() {
+  Future<void> _submitOrder() async {
+    if (_isSubmitting) return;
+
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -502,8 +516,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    setState(() {
+      _isSubmitting = true;
+    });
+
     try {
-      final order = service.createOrder(
+      final order = await service.createOrder(
         paymentMethod: _paymentMethod,
         fullName: _nameController.text.trim(),
         wilaya: _wilayaController.text.trim(),
@@ -511,11 +529,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         address: _addressController.text.trim(),
       );
 
+      if (!mounted) return;
+
       _showConfirmation(order);
     } catch (e) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(
+          content: Text('Could not submit your order: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
@@ -631,7 +662,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Text(
                 steps[index],
                 style: TextStyle(
-                  color: index == 0 ? navy : const Color(0xFF94A3B8),
+                  color: index == 0
+                      ? navy
+                      : const Color(0xFF94A3B8),
                   fontWeight: index == 0
                       ? FontWeight.w800
                       : FontWeight.w500,

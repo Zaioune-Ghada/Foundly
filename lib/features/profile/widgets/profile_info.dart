@@ -12,9 +12,9 @@ class ProfileInfo extends StatelessWidget {
   const ProfileInfo({
     super.key,
     required this.user,
-    this.tagsCount = 2,
+    this.tagsCount = 0,
     this.returnsCount = 0,
-    this.ordersCount = 1,
+    this.ordersCount = 0,
   });
 
   @override

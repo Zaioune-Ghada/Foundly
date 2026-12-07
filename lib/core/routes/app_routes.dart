@@ -10,8 +10,10 @@ import '../../features/community/models/community_post.dart';
 import '../../features/community/screens/community_screen.dart';
 import '../../features/community/screens/create_post_screen.dart';
 import '../../features/finder/screens/finder_item_screen.dart';
-import '../../features/profile/screens/account_sub_screens.dart';
-import '../../features/profile/screens/edit_profile_screen.dart';
+import '../../features/notifications/screens/notifications_screen.dart';
+import '../../features/profile/screens/account_sub_screens.dart'
+    hide NotificationsScreen, FinderRewardScreen;
+import '../../features/profile/screens/finder_reward_screen.dart';import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/store/screens/store_screen.dart';
 import '../../features/tags/screens/create_tag_screen.dart';

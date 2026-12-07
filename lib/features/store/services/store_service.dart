@@ -1,8 +1,9 @@
-import "dart:async";
 
 import "package:cloud_firestore/cloud_firestore.dart";
+import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/material.dart";
-
+import "dart:async";
+import "../../notifications/services/notification_service.dart";
 import "../../../core/services/firebase_bootstrap.dart";
 import "../../auth/services/auth_service.dart";
 import "../models/order.dart";
@@ -14,6 +15,7 @@ class StoreService extends ChangeNotifier {
   static final StoreService instance = StoreService._();
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   int get xpBalance => AuthService.instance.currentUser?.xp ?? 0;
 
@@ -51,7 +53,7 @@ class StoreService extends ChangeNotifier {
       description:
           "A slim QR sticker that fits under or on your "
           "phone case. Scan it to open a private return "
-          "portal without installing an app.",
+          "portal without installing the app.",
       category: "Phones",
       priceDzd: 100,
       priceXp: 50,
@@ -78,11 +80,14 @@ class StoreService extends ChangeNotifier {
 
   List<StoreOrder> get orders => List.unmodifiable(_orders);
 
-  int get cartCount => _cart.fold(0, (acc, item) => acc + item.quantity);
+  int get cartCount =>
+      _cart.fold(0, (total, item) => total + item.quantity);
 
-  int get totalDzd => _cart.fold(0, (acc, item) => acc + item.subtotalDzd);
+  int get totalDzd =>
+      _cart.fold(0, (total, item) => total + item.subtotalDzd);
 
-  int get totalXp => _cart.fold(0, (acc, item) => acc + item.subtotalXp);
+  int get totalXp =>
+      _cart.fold(0, (total, item) => total + item.subtotalXp);
 
   bool get isCartEmpty => _cart.isEmpty;
 
@@ -90,7 +95,9 @@ class StoreService extends ChangeNotifier {
       products.firstWhere((product) => product.id == id);
 
   void addToCart(Product product) {
-    final existing = _cart.where((item) => item.product.id == product.id);
+    final existing = _cart.where(
+      (item) => item.product.id == product.id,
+    );
 
     if (existing.isNotEmpty) {
       existing.first.quantity++;
@@ -102,18 +109,24 @@ class StoreService extends ChangeNotifier {
   }
 
   void removeFromCart(String productId) {
-    _cart.removeWhere((item) => item.product.id == productId);
+    _cart.removeWhere(
+      (item) => item.product.id == productId,
+    );
     notifyListeners();
   }
 
   void increaseQuantity(String productId) {
-    final item = _cart.firstWhere((item) => item.product.id == productId);
+    final item = _cart.firstWhere(
+      (item) => item.product.id == productId,
+    );
     item.quantity++;
     notifyListeners();
   }
 
   void decreaseQuantity(String productId) {
-    final item = _cart.firstWhere((item) => item.product.id == productId);
+    final item = _cart.firstWhere(
+      (item) => item.product.id == productId,
+    );
 
     if (item.quantity > 1) {
       item.quantity--;
@@ -127,30 +140,42 @@ class StoreService extends ChangeNotifier {
 
   bool canPayWithXp() => totalXp <= xpBalance;
 
-  StoreOrder createOrder({
+  Future<StoreOrder> createOrder({
     required PaymentMethod paymentMethod,
     required String fullName,
     required String wilaya,
     required String phone,
     required String address,
-  }) {
+  }) async {
     if (_cart.isEmpty) {
       throw Exception("Your cart is empty.");
     }
 
-    if (paymentMethod == PaymentMethod.xp && totalXp > xpBalance) {
-      throw Exception("Not enough XP.");
+    await FirebaseBootstrap.ensure();
+
+    final firebaseUser = _auth.currentUser;
+
+    if (firebaseUser == null) {
+      throw Exception("You must be logged in to place an order.");
     }
 
-    final orderId =
-        "FND-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}";
+    final userId = firebaseUser.uid;
+    final userRef = _db.collection("users").doc(userId);
+    final orderRef = _db.collection("orders").doc();
+
+    // Create a snapshot of the cart before starting the transaction.
+    final orderItems = _cart
+        .map(
+          (item) => OrderItem(
+            product: item.product,
+            quantity: item.quantity,
+          ),
+        )
+        .toList();
+
     final order = StoreOrder(
-      id: orderId,
-      items: _cart
-          .map(
-            (item) => OrderItem(product: item.product, quantity: item.quantity),
-          )
-          .toList(),
+      id: orderRef.id,
+      items: orderItems,
       paymentMethod: paymentMethod,
       fullName: fullName,
       wilaya: wilaya,
@@ -159,45 +184,73 @@ class StoreService extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    if (paymentMethod == PaymentMethod.xp) {
-      unawaited(AuthService.instance.addXp(-order.totalXp));
+    try {
+      await _db.runTransaction((transaction) async {
+        // Read the user's Firestore document.
+        final userSnapshot = await transaction.get(userRef);
+
+        if (!userSnapshot.exists) {
+          throw Exception("Your user profile was not found.");
+        }
+
+        final userData = userSnapshot.data()!;
+        final currentXp = (userData["xp"] as num?)?.toInt() ?? 0;
+
+        // Check and deduct XP inside the same transaction.
+        if (paymentMethod == PaymentMethod.xp) {
+          if (currentXp < order.totalXp) {
+            throw Exception("Not enough XP.");
+          }
+
+          transaction.update(userRef, {
+            "xp": currentXp - order.totalXp,
+          });
+        }
+
+        // Save the order.
+        transaction.set(orderRef, {
+          "orderId": order.id,
+          "userId": userId,
+          "paymentMethod": order.paymentMethod.name,
+          "fullName": order.fullName,
+          "wilaya": order.wilaya,
+          "phone": order.phone,
+          "address": order.address,
+          "totalDzd": order.totalDzd,
+          "totalXp": order.totalXp,
+          "status": order.status.name,
+          "items": order.items.map((item) {
+            return {
+              "productId": item.product.id,
+              "name": item.product.name,
+              "quantity": item.quantity,
+              "priceDzd": item.product.priceDzd,
+              "priceXp": item.product.priceXp,
+            };
+          }).toList(),
+          "createdAt": FieldValue.serverTimestamp(),
+        });
+      });
+
+      // Only update the local cart after Firestore succeeds.
+            _orders.insert(0, order);
+      unawaited(
+        NotificationService.instance.push(
+          userId,
+          type: "order",
+          title: "Order confirmed",
+          body:
+              "Order FND-${order.id.substring(0, 4).toUpperCase()} is being prepared.",
+        ),
+      );
+      _cart.clear();
+      notifyListeners();
+
+      return order;
+    } on FirebaseException catch (e) {
+      throw Exception(
+        "Could not place your order: ${e.message ?? e.code}",
+      );
     }
-
-    final userId = AuthService.instance.currentUserId ?? "";
-    unawaited(_persistOrder(order, userId));
-
-    _orders.insert(0, order);
-    _cart.clear();
-    notifyListeners();
-
-    return order;
-  }
-
-  Future<void> _persistOrder(StoreOrder order, String userId) async {
-    await FirebaseBootstrap.ensure();
-    await _db.collection("orders").doc(order.id).set({
-      "orderId": order.id,
-      "userId": userId,
-      "paymentMethod": order.paymentMethod.name,
-      "fullName": order.fullName,
-      "wilaya": order.wilaya,
-      "phone": order.phone,
-      "address": order.address,
-      "totalDzd": order.totalDzd,
-      "totalXp": order.totalXp,
-      "status": order.status.name,
-      "items": order.items
-          .map(
-            (i) => {
-              "productId": i.product.id,
-              "name": i.product.name,
-              "quantity": i.quantity,
-              "priceDzd": i.product.priceDzd,
-              "priceXp": i.product.priceXp,
-            },
-          )
-          .toList(),
-      "createdAt": Timestamp.fromDate(order.createdAt),
-    });
   }
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../models/found_report.dart';
@@ -14,12 +13,10 @@ class FoundReportScreen extends StatefulWidget {
   });
 
   @override
-  State<FoundReportScreen> createState() =>
-      _FoundReportScreenState();
+  State<FoundReportScreen> createState() => _FoundReportScreenState();
 }
 
-class _FoundReportScreenState
-    extends State<FoundReportScreen> {
+class _FoundReportScreenState extends State<FoundReportScreen> {
   final _locationController = TextEditingController();
   final _messageController = TextEditingController();
 
@@ -28,9 +25,7 @@ class _FoundReportScreenState
   static const blue = Color(0xFF2F6BFF);
 
   Future<void> _submit() async {
-    setState(() {
-      _submitting = true;
-    });
+    setState(() => _submitting = true);
 
     final report = FoundReport(
       tagId: widget.item.tagId,
@@ -40,25 +35,37 @@ class _FoundReportScreenState
       message: _messageController.text.trim(),
     );
 
-    final success = await FinderService()
-        .submitFoundReport(report);
+    final service = FinderService();
 
-    if (!mounted) return;
+    try {
+      await service.submitFoundReport(report);
 
-    setState(() {
-      _submitting = false;
-    });
+      final chatId = await service.openChat(
+        item: widget.item,
+        firstMessage: report.message,
+        location: report.location,
+      );
 
-    if (success) {
+      if (!mounted) return;
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => FinderChatScreen(
             item: widget.item,
-            initialMessage: report.message,
+            chatId: chatId,
           ),
         ),
       );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -78,20 +85,14 @@ class _FoundReportScreenState
         elevation: 0,
         title: const Text(
           'Where did you find it?',
-          style: TextStyle(
-            color: Color(0xFF1B2A49),
-          ),
+          style: TextStyle(color: Color(0xFF1B2A49)),
         ),
-        iconTheme: const IconThemeData(
-          color: Color(0xFF1B2A49),
-        ),
+        iconTheme: const IconThemeData(color: Color(0xFF1B2A49)),
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 520,
-            ),
+            constraints: const BoxConstraints(maxWidth: 520),
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
@@ -102,14 +103,9 @@ class _FoundReportScreenState
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.location_on,
-                        color: blue,
-                        size: 36,
-                      ),
+                      const Icon(Icons.location_on, color: blue, size: 36),
                       const SizedBox(height: 12),
                       Text(
                         'Help the owner find ${widget.item.name}',
@@ -123,34 +119,22 @@ class _FoundReportScreenState
                       const Text(
                         'Sharing the location is optional. '
                         'You can leave it blank and continue.',
-                        style: TextStyle(
-                          color: Colors.black54,
-                          height: 1.5,
-                        ),
+                        style: TextStyle(color: Colors.black54, height: 1.5),
                       ),
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
                 const Text(
                   'Where did you find it?',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-
                 const SizedBox(height: 8),
-
                 TextField(
                   controller: _locationController,
                   decoration: InputDecoration(
-                    hintText:
-                        'e.g. Near the university entrance',
-                    prefixIcon: const Icon(
-                      Icons.place_outlined,
-                    ),
+                    hintText: 'e.g. Near the university entrance',
+                    prefixIcon: const Icon(Icons.place_outlined),
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(
@@ -159,24 +143,17 @@ class _FoundReportScreenState
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
                 const Text(
                   'Message the owner (optional)',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-
                 const SizedBox(height: 8),
-
                 TextField(
                   controller: _messageController,
                   maxLines: 4,
                   decoration: InputDecoration(
-                    hintText:
-                        'Tell the owner what happened...',
+                    hintText: 'Tell the owner what happened...',
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(
@@ -185,9 +162,7 @@ class _FoundReportScreenState
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
                 SizedBox(
                   height: 54,
                   child: ElevatedButton(
@@ -196,33 +171,23 @@ class _FoundReportScreenState
                       backgroundColor: blue,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                     child: _submitting
-                        ? const CircularProgressIndicator(
-                            color: Colors.white,
-                          )
+                        ? const CircularProgressIndicator(color: Colors.white)
                         : const Text(
                             'Continue to private chat',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
                 const Center(
                   child: Text(
                     'Your contact details are never displayed.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.black54,
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                 ),
               ],
