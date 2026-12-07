@@ -1,6 +1,7 @@
 import "package:cloud_firestore/cloud_firestore.dart";
 
 import "../../../core/services/firebase_bootstrap.dart";
+import "../../chats/services/chat_service.dart";
 import "../models/found_report.dart";
 
 class PublicFoundItem {
@@ -10,6 +11,7 @@ class PublicFoundItem {
   final String imageUrl;
   final String category;
   final String ownerDisplayName;
+  final String ownerId;
 
   const PublicFoundItem({
     required this.tagId,
@@ -18,6 +20,7 @@ class PublicFoundItem {
     required this.imageUrl,
     required this.category,
     required this.ownerDisplayName,
+    this.ownerId = "",
   });
 }
 
@@ -58,6 +61,7 @@ class FinderService {
       imageUrl: (data["photoUrl"] ?? "") as String,
       category: (data["category"] ?? "Personal item") as String,
       ownerDisplayName: ownerLabel,
+      ownerId: ownerId,
     );
   }
 
@@ -96,5 +100,22 @@ class FinderService {
     }
 
     return true;
+  }
+
+  /// Creates (or reuses) the private chat between this finder and the owner.
+  /// Signs the finder in anonymously if they have no account.
+  /// Returns the chat id.
+  Future<String> openChat({
+    required PublicFoundItem item,
+    String? firstMessage,
+    String? location,
+  }) {
+    return ChatService.instance.createChatFromFoundReport(
+      tagId: item.tagId,
+      itemName: item.name,
+      ownerId: item.ownerId,
+      firstMessage: firstMessage ?? "",
+      locationText: location ?? "",
+    );
   }
 }

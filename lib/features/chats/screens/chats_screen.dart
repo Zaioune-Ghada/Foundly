@@ -4,6 +4,7 @@ import '../models/chat.dart';
 import '../services/chat_service.dart';
 import '../widgets/chat_tile.dart';
 import 'chat_screen.dart';
+import '../../../core/widgets/foundly_notifications_button.dart';
 
 class ChatsScreen extends StatefulWidget {
   const ChatsScreen({super.key});
@@ -92,15 +93,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                 fontSize: 20,
               ),
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(
-                  Icons.notifications_none,
-                  color: navy,
-                ),
-                onPressed: () {},
-              ),
-            ],
+                        actions: const [FoundlyNotificationsButton(), SizedBox(width: 6)],
           ),
 
           body: Column(

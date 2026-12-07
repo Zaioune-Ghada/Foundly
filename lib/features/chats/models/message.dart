@@ -3,11 +3,13 @@ class Message {
   final String text;
   final DateTime timestamp;
   final bool isMine;
+  final bool isSystem;
 
-  Message({
+  const Message({
     required this.id,
     required this.text,
     required this.timestamp,
     required this.isMine,
+    this.isSystem = false,
   });
 }

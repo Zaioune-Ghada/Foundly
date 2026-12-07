@@ -15,34 +15,49 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (message.isSystem) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8EEF8),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              message.text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final mine = message.isMine;
 
     return Align(
-      alignment: mine
-          ? Alignment.centerRight
-          : Alignment.centerLeft,
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
         margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 11,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: mine
-              ? blue
-              : Colors.white,
+          color: mine ? blue : Colors.white,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
             bottomLeft: Radius.circular(mine ? 18 : 4),
             bottomRight: Radius.circular(mine ? 4 : 18),
           ),
-          border: mine
-              ? null
-              : Border.all(color: const Color(0xFFE5EAF3)),
+          border: mine ? null : Border.all(color: const Color(0xFFE5EAF3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -55,16 +70,12 @@ class MessageBubble extends StatelessWidget {
                 color: mine ? Colors.white : navy,
               ),
             ),
-
             const SizedBox(height: 4),
-
             Text(
               _formatTime(message.timestamp),
               style: TextStyle(
                 fontSize: 9,
-                color: mine
-                    ? Colors.white70
-                    : Colors.grey.shade600,
+                color: mine ? Colors.white70 : Colors.grey.shade600,
               ),
             ),
           ],
@@ -76,7 +87,6 @@ class MessageBubble extends StatelessWidget {
   String _formatTime(DateTime time) {
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
-
     return '$hour:$minute';
   }
 }
