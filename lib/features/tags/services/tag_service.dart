@@ -5,6 +5,7 @@ import "package:cloud_firestore/cloud_firestore.dart";
 import "package:flutter/foundation.dart";
 
 import "../../../core/services/firebase_bootstrap.dart";
+import "../../../core/services/supabase_storage_service.dart";
 import "../models/tag.dart";
 import "../models/tag_enums.dart";
 
@@ -93,6 +94,18 @@ class TagService extends ChangeNotifier {
     }
 
     final now = DateTime.now();
+
+    // Upload first: if Storage is unavailable the tag is not created half
+    // configured, and the caller gets a visible error instead of a silent
+    // local-only photo.
+    String? photoPath;
+    if (photoBytes != null) {
+      photoPath = await SupabaseStorageService.instance.uploadFile(
+        photoBytes,
+        "tag_$id.jpg",
+      );
+    }
+
     final tag = Tag(
       id: id,
       ownerId: ownerId,
@@ -101,6 +114,7 @@ class TagService extends ChangeNotifier {
       messageToFinder: (messageToFinder ?? "").trim().isEmpty
           ? null
           : messageToFinder!.trim(),
+      photoPath: photoPath,
       photoBytes: photoBytes,
       allowLocation: allowLocation,
       showFirstName: showFirstName,
@@ -108,7 +122,14 @@ class TagService extends ChangeNotifier {
       updatedAt: now,
     );
 
-    await _tagsRef.doc(id).set(tag.toMap());
+    try {
+      await _tagsRef.doc(id).set(tag.toMap());
+    } catch (_) {
+      // Do not leave an orphaned file when the Firestore write fails.
+      await SupabaseStorageService.instance.deleteFileQuietly(photoPath);
+      rethrow;
+    }
+
     _tags.removeWhere((t) => t.id == id);
     _tags.insert(0, tag);
     notifyListeners();
@@ -130,11 +151,36 @@ class TagService extends ChangeNotifier {
   }
 
   Future<void> setPhoto(String tagId, Uint8List bytes) async {
+    await FirebaseBootstrap.ensure();
+
+    final existing = byId(tagId) ?? await fetchById(tagId);
+    if (existing == null) throw StateError("tag_not_found");
+
+    final now = DateTime.now();
+    final path = await SupabaseStorageService.instance.uploadFile(
+      bytes,
+      "tag_$tagId.jpg",
+    );
+
+    try {
+      await _tagsRef.doc(tagId).update({
+        "photoPath": path,
+        "updatedAt": Timestamp.fromDate(now),
+      });
+    } catch (_) {
+      await SupabaseStorageService.instance.deleteFileQuietly(path);
+      rethrow;
+    }
+
+    // Replacing a picture should not keep the previous file forever.
+    await SupabaseStorageService.instance.deleteFileQuietly(existing.photoPath);
+
     final index = _tags.indexWhere((tag) => tag.id == tagId);
     if (index != -1) {
       _tags[index] = _tags[index].copyWith(
         photoBytes: bytes,
-        updatedAt: DateTime.now(),
+        photoPath: path,
+        updatedAt: now,
       );
       notifyListeners();
     }
@@ -142,9 +188,16 @@ class TagService extends ChangeNotifier {
 
   Future<void> deleteTag(String tagId) async {
     await FirebaseBootstrap.ensure();
+
+    final existing = byId(tagId) ?? await fetchById(tagId);
     await _tagsRef.doc(tagId).delete();
     _tags.removeWhere((tag) => tag.id == tagId);
     notifyListeners();
+
+    // Best effort: the document is already gone.
+    await SupabaseStorageService.instance.deleteFileQuietly(
+      existing?.photoPath,
+    );
   }
 
   Future<void> recordScan(String tagId, {String? place}) async {

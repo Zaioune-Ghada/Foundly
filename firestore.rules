@@ -8,7 +8,20 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // A user may create their own profile and edit their own public fields.
+      // XP can only go DOWN here (store redemption); the reward rule below is
+      // the only path that may increase it, so clients cannot mint XP.
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.xp == 0;
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+             ['id', 'name', 'username', 'email', 'xp', 'photoPath', 'photoUrl', 'createdAt'])
+        && request.resource.data.id == userId
+        && request.resource.data.xp <= resource.data.get('xp', 0);
+      allow delete: if request.auth != null && request.auth.uid == userId;
 
       // The OWNER may add reward XP to the finder, only in the same
       // transaction that confirms a pending reward (one time per reward).
@@ -24,6 +37,12 @@ service cloud.firestore {
         allow read, update, delete: if request.auth != null && request.auth.uid == userId;
         allow create: if request.auth != null
           && request.resource.data.fromUid == request.auth.uid;
+      }
+
+      // FCM device tokens. Only the owner can register or remove a device.
+      // The send-push Edge Function reads them with the Admin SDK.
+      match /devices/{token} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
 

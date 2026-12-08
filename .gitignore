@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase Admin private credentials
+firebase-admin-setup/serviceAccountKey*.json
+
+# Firebase deploy cache
+.firebase/
+
+# Node.js dependencies
+firebase-admin-setup/node_modules/

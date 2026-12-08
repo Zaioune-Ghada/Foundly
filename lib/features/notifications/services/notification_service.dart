@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -16,13 +15,8 @@ class NotificationService {
   // Firestore references
   // ------------------------------------------------------------
 
-  CollectionReference<Map<String, dynamic>> _notificationsRef(
-    String userId,
-  ) {
-    return _db
-        .collection('users')
-        .doc(userId)
-        .collection('notifications');
+  CollectionReference<Map<String, dynamic>> _notificationsRef(String userId) {
+    return _db.collection('users').doc(userId).collection('notifications');
   }
 
   // Creates a notification document for another user.
@@ -68,7 +62,7 @@ class NotificationService {
   // Create notifications
   // ------------------------------------------------------------
 
-  Future<void> push(
+  Future<String?> push(
     String userId, {
     required String type,
     required String title,
@@ -79,10 +73,10 @@ class NotificationService {
     final currentUid = _auth.currentUser?.uid;
 
     if (currentUid == null) {
-      return;
+      return null;
     }
 
-    await _notificationsRef(userId).add({
+    final doc = await _notificationsRef(userId).add({
       'fromUid': currentUid,
       'type': type,
       'title': title,
@@ -92,6 +86,7 @@ class NotificationService {
       'read': false,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    return doc.id;
   }
 
   // ------------------------------------------------------------

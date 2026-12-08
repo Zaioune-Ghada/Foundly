@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'tag_enums.dart';
 
 /// A physical Foundly tag linked to one item.
@@ -14,10 +15,13 @@ class Tag {
   final TagCategory category;
   final TagStatus status;
   final String? messageToFinder;
-  final String? photoUrl;
 
-  /// Local preview of the item picture. Not persisted: once Storage is wired
-  /// this is uploaded and [photoUrl] keeps the download link.
+  /// Supabase Storage path (`{uid}/{timestamp}_tag_{id}.jpg`), not a URL.
+  /// Older documents may still hold a full `photoUrl`; both are read.
+  final String? photoPath;
+
+  /// Local preview of the item picture. Not persisted: once the picture is
+  /// uploaded, [photoPath] keeps the storage path.
   final Uint8List? photoBytes;
   final bool allowLocation;
   final bool showFirstName;
@@ -33,7 +37,7 @@ class Tag {
     required this.category,
     this.status = TagStatus.protected,
     this.messageToFinder,
-    this.photoUrl,
+    this.photoPath,
     this.photoBytes,
     this.allowLocation = true,
     this.showFirstName = false,
@@ -51,7 +55,8 @@ class Tag {
       category: TagCategory.fromKey(data['category'] as String?),
       status: TagStatus.fromKey(data['status'] as String?),
       messageToFinder: data['messageToFinder'] as String?,
-      photoUrl: data['photoUrl'] as String?,
+      photoPath:
+          _storageValue(data['photoPath']) ?? _storageValue(data['photoUrl']),
       allowLocation: (data['allowLocation'] ?? true) as bool,
       showFirstName: (data['showFirstName'] ?? false) as bool,
       lastScanAt: _date(data['lastScanAt']),
@@ -69,7 +74,7 @@ class Tag {
       'category': category.key,
       'status': status.key,
       'messageToFinder': messageToFinder,
-      'photoUrl': photoUrl,
+      'photoPath': photoPath,
       'allowLocation': allowLocation,
       'showFirstName': showFirstName,
       'lastScanAt': _timestamp(lastScanAt),
@@ -84,7 +89,7 @@ class Tag {
     TagCategory? category,
     TagStatus? status,
     String? messageToFinder,
-    String? photoUrl,
+    String? photoPath,
     Uint8List? photoBytes,
     bool? allowLocation,
     bool? showFirstName,
@@ -99,7 +104,7 @@ class Tag {
       category: category ?? this.category,
       status: status ?? this.status,
       messageToFinder: messageToFinder ?? this.messageToFinder,
-      photoUrl: photoUrl ?? this.photoUrl,
+      photoPath: photoPath ?? this.photoPath,
       photoBytes: photoBytes ?? this.photoBytes,
       allowLocation: allowLocation ?? this.allowLocation,
       showFirstName: showFirstName ?? this.showFirstName,
@@ -108,6 +113,13 @@ class Tag {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
+  }
+
+  /// Accepts both the new `photoPath` field and the legacy `photoUrl` field.
+  static String? _storageValue(Object? value) {
+    if (value is! String) return null;
+    final clean = value.trim();
+    return clean.isEmpty ? null : clean;
   }
 
   static DateTime? _date(Object? value) {

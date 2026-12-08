@@ -1,6 +1,9 @@
+import "dart:typed_data";
+
 import "package:cloud_firestore/cloud_firestore.dart";
 import "package:firebase_auth/firebase_auth.dart";
 
+import "../../../core/services/supabase_storage_service.dart";
 import "../../auth/models/app_user.dart";
 import "../../auth/services/auth_service.dart";
 
@@ -33,10 +36,16 @@ class ProfileService {
     return AppUser.fromMap(snap.id, data);
   }
 
+  /// Updates the profile text and, when [photoBytes] is given, the picture.
+  ///
+  /// The picture is uploaded to Supabase Storage first, then its storage path
+  /// is written to Firestore. If the Firestore write fails the fresh upload is
+  /// removed so Storage does not collect orphans.
   Future<void> updateProfile({
     required String userId,
     required String name,
     required String username,
+    Uint8List? photoBytes,
   }) async {
     final current = AuthService.instance.currentUser;
     if (current == null) return;
@@ -46,9 +55,33 @@ class ProfileService {
         ? username.trim()
         : "@${username.trim()}";
 
-    await FirebaseAuth.instance.currentUser?.updateDisplayName(cleanName);
-    await AuthService.instance.updateLocalUser(
-      current.copyWith(name: cleanName, username: cleanUsername),
-    );
+    String? newPhotoPath;
+    if (photoBytes != null) {
+      newPhotoPath = await SupabaseStorageService.instance.uploadFile(
+        photoBytes,
+        "avatar.jpg",
+      );
+    }
+
+    try {
+      await FirebaseAuth.instance.currentUser?.updateDisplayName(cleanName);
+      await AuthService.instance.updateLocalUser(
+        current.copyWith(
+          name: cleanName,
+          username: cleanUsername,
+          photoPath: newPhotoPath,
+        ),
+      );
+    } catch (_) {
+      await SupabaseStorageService.instance.deleteFileQuietly(newPhotoPath);
+      rethrow;
+    }
+
+    // Only remove the old picture once the new one is safely stored.
+    if (newPhotoPath != null) {
+      await SupabaseStorageService.instance.deleteFileQuietly(
+        current.photoPath,
+      );
+    }
   }
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+
 import 'core/routes/app_routes.dart';
 import 'core/services/locale_service.dart';
+import 'core/services/push_service.dart';
 import 'core/theme/app_theme.dart';
 
 class FoundlyApp extends StatelessWidget {
@@ -16,12 +18,9 @@ class FoundlyApp extends StatelessWidget {
         return MaterialApp.router(
           title: 'Foundly',
           debugShowCheckedModeBanner: false,
+          scaffoldMessengerKey: PushService.instance.messengerKey,
           locale: locale,
-          supportedLocales: const [
-            Locale('en'),
-            Locale('fr'),
-            Locale('ar'),
-          ],
+          supportedLocales: const [Locale('en'), Locale('fr'), Locale('ar')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,

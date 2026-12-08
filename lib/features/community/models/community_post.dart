@@ -14,9 +14,13 @@ class CommunityPost {
   final PostStatus status;
   final int seenCount;
 
-  /// Local previews of the item pictures. Uploaded to Storage later; the post
-  /// will then keep download URLs instead of bytes.
+  /// Local previews used immediately after picking. Persisted pictures are in
+  /// [photoPaths]; [photos] is empty once the post is loaded from Firestore.
   final List<Uint8List> photos;
+
+  /// Supabase Storage paths of the pictures (not URLs). Signed URLs are
+  /// generated only when the pictures are displayed.
+  final List<String> photoPaths;
 
   /// Foundly tag this report belongs to, when the owner linked one.
   final String? tagId;
@@ -34,12 +38,14 @@ class CommunityPost {
     this.status = PostStatus.active,
     this.seenCount = 0,
     this.photos = const <Uint8List>[],
+    this.photoPaths = const <String>[],
     this.tagId,
     required this.createdAt,
     this.updatedAt,
   });
 
-  int get photoCount => photos.length;
+  int get photoCount =>
+      photoPaths.isNotEmpty ? photoPaths.length : photos.length;
 
   CommunityPost copyWith({
     String? title,
@@ -50,6 +56,7 @@ class CommunityPost {
     PostStatus? status,
     int? seenCount,
     List<Uint8List>? photos,
+    List<String>? photoPaths,
     String? tagId,
     bool clearTag = false,
     DateTime? updatedAt,
@@ -65,6 +72,7 @@ class CommunityPost {
       status: status ?? this.status,
       seenCount: seenCount ?? this.seenCount,
       photos: photos ?? this.photos,
+      photoPaths: photoPaths ?? this.photoPaths,
       tagId: clearTag ? null : (tagId ?? this.tagId),
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

@@ -227,6 +227,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     onEdit: () =>
                         context.push('/community/create', extra: post),
                     onDelete: () => _confirmDelete(post),
+                    onRecover: () => _markRecovered(post),
                     onReport: () => _info(context, S.t('community_report')),
                     onBlock: () => _info(context, S.t('community_block')),
                   ),
@@ -241,6 +242,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
   void _info(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$message — ${S.t('common_coming_soon')}')),
+    );
+  }
+
+  Future<void> _markRecovered(CommunityPost post) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await CommunityService.instance.markRecovered(post.id);
+    messenger.showSnackBar(
+      SnackBar(content: Text(S.t('post_marked_recovered'))),
     );
   }
 

@@ -5,6 +5,7 @@ import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/foundation.dart";
 
 import "../../../core/services/firebase_bootstrap.dart";
+import "../../../core/services/push_service.dart";
 import "../../notifications/services/notification_service.dart";
 import "../models/chat.dart";
 import "../models/message.dart";
@@ -111,26 +112,23 @@ class ChatService extends ChangeNotifier {
         .collection("messages")
         .orderBy("timestamp")
         .snapshots()
-        .listen(
-          (snap) {
-            final me = uid ?? "";
-            final msgs = snap.docs.map((m) {
-              final md = m.data();
-              final ts = md["timestamp"];
-              return Message(
-                id: m.id,
-                text: (md["text"] ?? "") as String,
-                timestamp: ts is Timestamp ? ts.toDate() : DateTime.now(),
-                isMine: (md["senderId"] ?? "") == me,
-                isSystem: (md["type"] ?? "text") == "system",
-              );
-            }).toList();
-            _messages[chatId] = msgs;
-            getChatById(chatId)?.messages = msgs;
-            notifyListeners();
-          },
-          onError: (Object e) => debugPrint("messages stream error: $e"),
-        );
+        .listen((snap) {
+          final me = uid ?? "";
+          final msgs = snap.docs.map((m) {
+            final md = m.data();
+            final ts = md["timestamp"];
+            return Message(
+              id: m.id,
+              text: (md["text"] ?? "") as String,
+              timestamp: ts is Timestamp ? ts.toDate() : DateTime.now(),
+              isMine: (md["senderId"] ?? "") == me,
+              isSystem: (md["type"] ?? "text") == "system",
+            );
+          }).toList();
+          _messages[chatId] = msgs;
+          getChatById(chatId)?.messages = msgs;
+          notifyListeners();
+        }, onError: (Object e) => debugPrint("messages stream error: $e"));
   }
 
   /// Called from ChatScreen.dispose (does not notify).
@@ -196,15 +194,25 @@ class ChatService extends ChangeNotifier {
         : firstMessage.trim();
     final place = locationText.trim();
 
-    final mine = await _chatsRef.where("participantIds", arrayContains: me).get();
+    final mine = await _chatsRef
+        .where("participantIds", arrayContains: me)
+        .get();
     for (final d in mine.docs) {
       final data = d.data();
       if (data["tagId"] == tagId &&
           data["finderId"] == me &&
           data["status"] != "returned") {
         final batch = _db.batch();
-        _queueMessage(batch, d.id, me, ownerId, text);
+        final notification = _queueMessage(batch, d.id, me, ownerId, text);
         await batch.commit();
+        if (notification != null) {
+          unawaited(
+            PushService.instance.notify(
+              recipientUid: ownerId,
+              notificationId: notification.id,
+            ),
+          );
+        }
         return d.id;
       }
     }
@@ -235,8 +243,9 @@ class ChatService extends ChangeNotifier {
       "timestamp": FieldValue.serverTimestamp(),
     });
 
+    final scanNotification = NotificationService.newDoc(ownerId);
     batch.set(
-      NotificationService.newDoc(ownerId),
+      scanNotification,
       NotificationService.payload(
         type: "scan",
         title: 'Tag scanned — $itemName',
@@ -248,8 +257,9 @@ class ChatService extends ChangeNotifier {
       ),
     );
 
+    final messageNotification = NotificationService.newDoc(ownerId);
     batch.set(
-      NotificationService.newDoc(ownerId),
+      messageNotification,
       NotificationService.payload(
         type: "message",
         title: "New message",
@@ -259,12 +269,18 @@ class ChatService extends ChangeNotifier {
     );
 
     await batch.commit();
+    unawaited(
+      PushService.instance.notify(
+        recipientUid: ownerId,
+        notificationId: messageNotification.id,
+      ),
+    );
     return chatRef.id;
   }
 
   // ------------------------------------------------------------ messages
 
-  void _queueMessage(
+  DocumentReference<Map<String, dynamic>>? _queueMessage(
     WriteBatch batch,
     String chatId,
     String me,
@@ -282,17 +298,19 @@ class ChatService extends ChangeNotifier {
       "lastMessageTime": FieldValue.serverTimestamp(),
       if (other.isNotEmpty) "unread.$other": FieldValue.increment(1),
     });
-    if (other.isNotEmpty) {
-      batch.set(
-        NotificationService.newDoc(other),
-        NotificationService.payload(
-          type: "message",
-          title: "New message",
-          body: text,
-          chatId: chatId,
-        ),
-      );
-    }
+    if (other.isEmpty) return null;
+
+    final notification = NotificationService.newDoc(other);
+    batch.set(
+      notification,
+      NotificationService.payload(
+        type: "message",
+        title: "New message",
+        body: text,
+        chatId: chatId,
+      ),
+    );
+    return notification;
   }
 
   Future<void> sendMessage(String chatId, String text) async {
@@ -303,8 +321,16 @@ class ChatService extends ChangeNotifier {
     if (chat.returned) throw Exception("This conversation is closed.");
 
     final batch = _db.batch();
-    _queueMessage(batch, chatId, me, chat.otherUid, clean);
+    final notification = _queueMessage(batch, chatId, me, chat.otherUid, clean);
     await batch.commit();
+    if (notification != null) {
+      unawaited(
+        PushService.instance.notify(
+          recipientUid: chat.otherUid,
+          notificationId: notification.id,
+        ),
+      );
+    }
   }
 
   void _queueSystem(WriteBatch batch, String chatId, String text) {
@@ -351,17 +377,25 @@ class ChatService extends ChangeNotifier {
 
     _queueSystem(batch, chatId, text);
 
+    final notification = NotificationService.newDoc(chat.ownerId);
     batch.set(
-      NotificationService.newDoc(chat.ownerId),
+      notification,
       NotificationService.payload(
         type: "return_request",
         title: "Return awaiting confirmation",
-        body: 'The finder says "${chat.itemName}" was returned. Tap to confirm.',
+        body:
+            'The finder says "${chat.itemName}" was returned. Tap to confirm.',
         chatId: chatId,
       ),
     );
 
     await batch.commit();
+    unawaited(
+      PushService.instance.notify(
+        recipientUid: chat.ownerId,
+        notificationId: notification.id,
+      ),
+    );
   }
 
   /// OWNER confirms: closes the chat, confirms the reward and gives the
@@ -372,6 +406,9 @@ class ChatService extends ChangeNotifier {
 
     final chatRef = _chatsRef.doc(chatId);
     final rewardRef = _db.collection("rewards").doc(chatId);
+
+    DocumentReference<Map<String, dynamic>>? notificationRef;
+    String? notificationRecipient;
 
     await _db.runTransaction((tx) async {
       final chatSnap = await tx.get(chatRef);
@@ -394,7 +431,9 @@ class ChatService extends ChangeNotifier {
       if (!anonymous) {
         final rewardSnap = await tx.get(rewardRef);
         final reward = rewardSnap.data();
-        if (!rewardSnap.exists || reward == null || reward["status"] != "pending") {
+        if (!rewardSnap.exists ||
+            reward == null ||
+            reward["status"] != "pending") {
           throw Exception("This reward was already confirmed.");
         }
         amount = (reward["amount"] as num?)?.toInt() ?? rewardXp;
@@ -429,8 +468,10 @@ class ChatService extends ChangeNotifier {
         "timestamp": FieldValue.serverTimestamp(),
       });
 
+      notificationRef = NotificationService.newDoc(finderId);
+      notificationRecipient = finderId;
       tx.set(
-        NotificationService.newDoc(finderId),
+        notificationRef!,
         NotificationService.payload(
           type: anonymous ? "message" : "xp",
           title: anonymous ? "Return confirmed" : "+$amount XP earned",
@@ -441,6 +482,17 @@ class ChatService extends ChangeNotifier {
         ),
       );
     });
+
+    final recipient = notificationRecipient;
+    final notification = notificationRef;
+    if (recipient != null && notification != null) {
+      unawaited(
+        PushService.instance.notify(
+          recipientUid: recipient,
+          notificationId: notification.id,
+        ),
+      );
+    }
   }
 
   /// For the Finder reward screen: "N reward pending · awaiting owner".
@@ -482,8 +534,9 @@ class ChatService extends ChangeNotifier {
 
     _queueSystem(batch, chatId, text);
 
+    final notification = NotificationService.newDoc(chat.otherUid);
     batch.set(
-      NotificationService.newDoc(chat.otherUid),
+      notification,
       NotificationService.payload(
         type: "message",
         title: "Contact shared",
@@ -493,6 +546,12 @@ class ChatService extends ChangeNotifier {
     );
 
     await batch.commit();
+    unawaited(
+      PushService.instance.notify(
+        recipientUid: chat.otherUid,
+        notificationId: notification.id,
+      ),
+    );
   }
 
   Future<String?> getOtherContact(Chat chat) async {

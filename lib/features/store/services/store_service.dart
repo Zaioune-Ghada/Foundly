@@ -1,10 +1,12 @@
-
 import "package:cloud_firestore/cloud_firestore.dart";
 import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/material.dart";
+
 import "dart:async";
+
 import "../../notifications/services/notification_service.dart";
 import "../../../core/services/firebase_bootstrap.dart";
+import "../../../core/services/push_service.dart";
 import "../../auth/services/auth_service.dart";
 import "../models/order.dart";
 import "../models/product.dart";
@@ -80,14 +82,11 @@ class StoreService extends ChangeNotifier {
 
   List<StoreOrder> get orders => List.unmodifiable(_orders);
 
-  int get cartCount =>
-      _cart.fold(0, (total, item) => total + item.quantity);
+  int get cartCount => _cart.fold(0, (total, item) => total + item.quantity);
 
-  int get totalDzd =>
-      _cart.fold(0, (total, item) => total + item.subtotalDzd);
+  int get totalDzd => _cart.fold(0, (total, item) => total + item.subtotalDzd);
 
-  int get totalXp =>
-      _cart.fold(0, (total, item) => total + item.subtotalXp);
+  int get totalXp => _cart.fold(0, (total, item) => total + item.subtotalXp);
 
   bool get isCartEmpty => _cart.isEmpty;
 
@@ -95,9 +94,7 @@ class StoreService extends ChangeNotifier {
       products.firstWhere((product) => product.id == id);
 
   void addToCart(Product product) {
-    final existing = _cart.where(
-      (item) => item.product.id == product.id,
-    );
+    final existing = _cart.where((item) => item.product.id == product.id);
 
     if (existing.isNotEmpty) {
       existing.first.quantity++;
@@ -109,24 +106,18 @@ class StoreService extends ChangeNotifier {
   }
 
   void removeFromCart(String productId) {
-    _cart.removeWhere(
-      (item) => item.product.id == productId,
-    );
+    _cart.removeWhere((item) => item.product.id == productId);
     notifyListeners();
   }
 
   void increaseQuantity(String productId) {
-    final item = _cart.firstWhere(
-      (item) => item.product.id == productId,
-    );
+    final item = _cart.firstWhere((item) => item.product.id == productId);
     item.quantity++;
     notifyListeners();
   }
 
   void decreaseQuantity(String productId) {
-    final item = _cart.firstWhere(
-      (item) => item.product.id == productId,
-    );
+    final item = _cart.firstWhere((item) => item.product.id == productId);
 
     if (item.quantity > 1) {
       item.quantity--;
@@ -166,10 +157,7 @@ class StoreService extends ChangeNotifier {
     // Create a snapshot of the cart before starting the transaction.
     final orderItems = _cart
         .map(
-          (item) => OrderItem(
-            product: item.product,
-            quantity: item.quantity,
-          ),
+          (item) => OrderItem(product: item.product, quantity: item.quantity),
         )
         .toList();
 
@@ -202,9 +190,7 @@ class StoreService extends ChangeNotifier {
             throw Exception("Not enough XP.");
           }
 
-          transaction.update(userRef, {
-            "xp": currentXp - order.totalXp,
-          });
+          transaction.update(userRef, {"xp": currentXp - order.totalXp});
         }
 
         // Save the order.
@@ -233,24 +219,28 @@ class StoreService extends ChangeNotifier {
       });
 
       // Only update the local cart after Firestore succeeds.
-            _orders.insert(0, order);
-      unawaited(
-        NotificationService.instance.push(
-          userId,
-          type: "order",
-          title: "Order confirmed",
-          body:
-              "Order FND-${order.id.substring(0, 4).toUpperCase()} is being prepared.",
-        ),
+      _orders.insert(0, order);
+      final notificationId = await NotificationService.instance.push(
+        userId,
+        type: "order",
+        title: "Order confirmed",
+        body:
+            "Order FND-${order.id.substring(0, 4).toUpperCase()} is being prepared.",
       );
+      if (notificationId != null) {
+        unawaited(
+          PushService.instance.notify(
+            recipientUid: userId,
+            notificationId: notificationId,
+          ),
+        );
+      }
       _cart.clear();
       notifyListeners();
 
       return order;
     } on FirebaseException catch (e) {
-      throw Exception(
-        "Could not place your order: ${e.message ?? e.code}",
-      );
+      throw Exception("Could not place your order: ${e.message ?? e.code}");
     }
   }
 }

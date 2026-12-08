@@ -4,6 +4,10 @@ import "package:cloud_firestore/cloud_firestore.dart";
 import "package:flutter/foundation.dart";
 
 import "../../../core/services/firebase_bootstrap.dart";
+import "../../../core/services/supabase_storage_service.dart";
+import "../../auth/services/auth_service.dart";
+import "../../tags/models/tag_enums.dart";
+import "../../tags/services/tag_service.dart";
 import "../models/community_post.dart";
 import "../models/post_enums.dart";
 
@@ -33,6 +37,7 @@ class CommunityService extends ChangeNotifier {
           ..addAll(
             snap.docs.map((doc) {
               final d = doc.data();
+              final paths = _stringList(d["photoPaths"]);
               return CommunityPost(
                 id: doc.id,
                 userId: (d["userId"] ?? "") as String,
@@ -44,6 +49,9 @@ class CommunityService extends ChangeNotifier {
                 status: PostStatus.fromKey(d["status"] as String?),
                 seenCount: (d["seenCount"] as num?)?.toInt() ?? 0,
                 photos: localPhotos[doc.id] ?? const <Uint8List>[],
+                photoPaths: paths.isNotEmpty
+                    ? paths
+                    : _stringList(d["photoUrls"]),
                 tagId: d["tagId"] as String?,
                 createdAt: _toDate(d["createdAt"]) ?? DateTime.now(),
                 updatedAt: _toDate(d["updatedAt"]),
@@ -59,6 +67,11 @@ class CommunityService extends ChangeNotifier {
     if (v is Timestamp) return v.toDate();
     if (v is DateTime) return v;
     return null;
+  }
+
+  static List<String> _stringList(Object? value) {
+    if (value is! List) return const <String>[];
+    return value.whereType<String>().where((e) => e.isNotEmpty).toList();
   }
 
   List<CommunityPost> feed({PostCategory? category, String query = ""}) {
@@ -103,6 +116,23 @@ class CommunityService extends ChangeNotifier {
         ? null
         : lastSeenText!.trim();
 
+    final photoPaths = <String>[];
+    try {
+      for (var i = 0; i < photos.length; i++) {
+        photoPaths.add(
+          await SupabaseStorageService.instance.uploadFile(
+            photos[i],
+            "post_${docRef.id}_$i.jpg",
+          ),
+        );
+      }
+    } catch (_) {
+      for (final path in photoPaths) {
+        await SupabaseStorageService.instance.deleteFileQuietly(path);
+      }
+      rethrow;
+    }
+
     final post = CommunityPost(
       id: docRef.id,
       userId: userId,
@@ -112,23 +142,34 @@ class CommunityService extends ChangeNotifier {
       lastSeenText: cleanLastSeen,
       lastSeenAt: lastSeenAt,
       photos: photos,
+      photoPaths: photoPaths,
       tagId: tagId,
       createdAt: now,
     );
 
-    await docRef.set({
-      "userId": post.userId,
-      "title": post.title,
-      "description": post.description,
-      "category": post.category.key,
-      "lastSeenText": post.lastSeenText,
-      "lastSeenAt": lastSeenAt != null ? Timestamp.fromDate(lastSeenAt) : null,
-      "status": PostStatus.active.key,
-      "seenCount": 0,
-      "tagId": tagId,
-      "createdAt": Timestamp.fromDate(now),
-      "updatedAt": Timestamp.fromDate(now),
-    });
+    try {
+      await docRef.set({
+        "userId": post.userId,
+        "title": post.title,
+        "description": post.description,
+        "category": post.category.key,
+        "lastSeenText": post.lastSeenText,
+        "lastSeenAt": lastSeenAt != null
+            ? Timestamp.fromDate(lastSeenAt)
+            : null,
+        "status": PostStatus.active.key,
+        "seenCount": 0,
+        "tagId": tagId,
+        "photoPaths": photoPaths,
+        "createdAt": Timestamp.fromDate(now),
+        "updatedAt": Timestamp.fromDate(now),
+      });
+    } catch (_) {
+      for (final path in photoPaths) {
+        await SupabaseStorageService.instance.deleteFileQuietly(path);
+      }
+      rethrow;
+    }
 
     _posts.removeWhere((p) => p.id == post.id);
     _posts.insert(0, post);
@@ -143,20 +184,73 @@ class CommunityService extends ChangeNotifier {
     required PostCategory category,
     String? lastSeenText,
     DateTime? lastSeenAt,
-    List<Uint8List>? photos,
+    List<Uint8List> photos = const <Uint8List>[],
+    List<String> keepPhotoPaths = const <String>[],
     String? tagId,
   }) async {
     await FirebaseBootstrap.ensure();
     final now = DateTime.now();
-    await _postsRef.doc(postId).update({
-      "title": title.trim(),
-      "description": description.trim(),
-      "category": category.key,
-      "lastSeenText": lastSeenText,
-      "lastSeenAt": lastSeenAt != null ? Timestamp.fromDate(lastSeenAt) : null,
-      "tagId": tagId,
-      "updatedAt": Timestamp.fromDate(now),
-    });
+
+    final existing = byId(postId);
+    final ownerId = existing?.userId ?? AuthService.instance.currentUserId;
+    if (ownerId == null) {
+      throw StateError("post_not_found");
+    }
+
+    final doc = await _postsRef.doc(postId).get();
+    final docData = doc.data();
+    final storedPaths = _stringList(docData?["photoPaths"]);
+    final oldPhotoPaths =
+        existing?.photoPaths ??
+        (storedPaths.isNotEmpty
+            ? storedPaths
+            : _stringList(docData?["photoUrls"]));
+
+    final uploaded = <String>[];
+    try {
+      for (var i = 0; i < photos.length; i++) {
+        uploaded.add(
+          await SupabaseStorageService.instance.uploadFile(
+            photos[i],
+            "post_${postId}_${DateTime.now().millisecondsSinceEpoch}_$i.jpg",
+          ),
+        );
+      }
+    } catch (_) {
+      for (final path in uploaded) {
+        await SupabaseStorageService.instance.deleteFileQuietly(path);
+      }
+      rethrow;
+    }
+
+    final finalPhotoPaths = <String>[...keepPhotoPaths, ...uploaded];
+
+    try {
+      await _postsRef.doc(postId).update({
+        "title": title.trim(),
+        "description": description.trim(),
+        "category": category.key,
+        "lastSeenText": lastSeenText,
+        "lastSeenAt": lastSeenAt != null
+            ? Timestamp.fromDate(lastSeenAt)
+            : null,
+        "tagId": tagId,
+        "photoPaths": finalPhotoPaths,
+        "updatedAt": Timestamp.fromDate(now),
+      });
+    } catch (_) {
+      for (final path in uploaded) {
+        await SupabaseStorageService.instance.deleteFileQuietly(path);
+      }
+      rethrow;
+    }
+
+    // Remove files the editor deleted.
+    for (final path in oldPhotoPaths) {
+      if (!keepPhotoPaths.contains(path)) {
+        await SupabaseStorageService.instance.deleteFileQuietly(path);
+      }
+    }
 
     final index = _posts.indexWhere((post) => post.id == postId);
     if (index != -1) {
@@ -167,6 +261,7 @@ class CommunityService extends ChangeNotifier {
         lastSeenText: lastSeenText,
         lastSeenAt: lastSeenAt,
         photos: photos,
+        photoPaths: finalPhotoPaths,
         tagId: tagId,
         clearTag: tagId == null,
         updatedAt: now,
@@ -177,9 +272,23 @@ class CommunityService extends ChangeNotifier {
 
   Future<void> deletePost(String postId) async {
     await FirebaseBootstrap.ensure();
+
+    final existing = byId(postId);
+    final docData = (await _postsRef.doc(postId).get()).data();
+    final storedPaths = _stringList(docData?["photoPaths"]);
+    final paths =
+        existing?.photoPaths ??
+        (storedPaths.isNotEmpty
+            ? storedPaths
+            : _stringList(docData?["photoUrls"]));
+
     await _postsRef.doc(postId).delete();
     _posts.removeWhere((post) => post.id == postId);
     notifyListeners();
+
+    for (final path in paths) {
+      await SupabaseStorageService.instance.deleteFileQuietly(path);
+    }
   }
 
   Future<void> markSeen(String postId) async {
@@ -189,9 +298,31 @@ class CommunityService extends ChangeNotifier {
 
   Future<void> markRecovered(String postId) async {
     await FirebaseBootstrap.ensure();
+    final now = DateTime.now();
+    final post = byId(postId);
+
     await _postsRef.doc(postId).update({
       "status": PostStatus.recovered.key,
-      "updatedAt": Timestamp.fromDate(DateTime.now()),
+      "updatedAt": Timestamp.fromDate(now),
     });
+
+    final index = _posts.indexWhere((post) => post.id == postId);
+    if (index != -1) {
+      _posts[index] = _posts[index].copyWith(
+        status: PostStatus.recovered,
+        updatedAt: now,
+      );
+      notifyListeners();
+    }
+
+    // Keep a linked tag in sync, like the create/edit form does.
+    final tagId = post?.tagId;
+    if (tagId != null && tagId.isNotEmpty) {
+      try {
+        await TagService.instance.updateStatus(tagId, TagStatus.recovered);
+      } catch (_) {
+        // The post is already recovered; a tag update failure is non-fatal.
+      }
+    }
   }
 }

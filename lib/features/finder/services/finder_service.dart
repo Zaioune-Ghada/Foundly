@@ -8,7 +8,7 @@ class PublicFoundItem {
   final String tagId;
   final String name;
   final String description;
-  final String imageUrl;
+  final String imagePath;
   final String category;
   final String ownerDisplayName;
   final String ownerId;
@@ -17,7 +17,7 @@ class PublicFoundItem {
     required this.tagId,
     required this.name,
     required this.description,
-    required this.imageUrl,
+    required this.imagePath,
     required this.category,
     required this.ownerDisplayName,
     this.ownerId = "",
@@ -46,10 +46,17 @@ class FinderService {
 
     var ownerLabel = "$itemName’s owner";
     if (showFirstName && ownerId.isNotEmpty) {
-      final userSnap = await _db.collection("users").doc(ownerId).get();
-      final fullName = (userSnap.data()?["name"] ?? "") as String;
-      final first = fullName.trim().split(RegExp(r"\s+")).first;
-      if (first.isNotEmpty) ownerLabel = first;
+      // The finder portal is public. Anonymous auth is enough for the
+      // `users/{uid}` read rule, and a failure must not hide the whole tag.
+      try {
+        await ChatService.instance.ensureSignedIn();
+        final userSnap = await _db.collection("users").doc(ownerId).get();
+        final fullName = (userSnap.data()?["name"] ?? "") as String;
+        final first = fullName.trim().split(RegExp(r"\s+")).first;
+        if (first.isNotEmpty) ownerLabel = first;
+      } catch (_) {
+        // Keep the generic label when anonymous auth or the read is blocked.
+      }
     }
 
     return PublicFoundItem(
@@ -58,7 +65,8 @@ class FinderService {
       description: rawMsg.isNotEmpty
           ? rawMsg
           : "Help $itemName get back safely. The owner’s details stay private.",
-      imageUrl: (data["photoUrl"] ?? "") as String,
+      imagePath: ((data["photoPath"] ?? data["photoUrl"] ?? "") as String)
+          .trim(),
       category: (data["category"] ?? "Personal item") as String,
       ownerDisplayName: ownerLabel,
       ownerId: ownerId,

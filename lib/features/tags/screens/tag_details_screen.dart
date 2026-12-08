@@ -1,11 +1,14 @@
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/image_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/storage_image.dart';
 import '../models/tag.dart';
 import '../models/tag_enums.dart';
 import '../services/qr_service.dart';
@@ -21,6 +24,41 @@ class TagDetailsScreen extends StatefulWidget {
 }
 
 class _TagDetailsScreenState extends State<TagDetailsScreen> {
+  bool _savingQr = false;
+
+  Future<void> _saveQr(Tag tag) async {
+    if (_savingQr) return;
+    setState(() => _savingQr = true);
+    try {
+      final painter = QrPainter(
+        data: QrService.finderUrl(tag.id),
+        version: QrVersions.auto,
+        gapless: true,
+        color: FoundlyColors.midnight,
+        emptyColor: Colors.white,
+      );
+      final data = await painter.toImageData(1024);
+      if (data == null) throw StateError('qr_render_failed');
+
+      await FileSaver.instance.saveFile(
+        name: 'foundly-${tag.id}',
+        bytes: data.buffer.asUint8List(),
+        fileExtension: 'png',
+        mimeType: MimeType.png,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.t('tag_saved_qr'))));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.t('common_error'))));
+    } finally {
+      if (mounted) setState(() => _savingQr = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -86,11 +124,8 @@ class _TagDetailsScreenState extends State<TagDetailsScreen> {
                     AppButton(
                       label: S.t('tag_save_qr'),
                       isSecondary: true,
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(S.t('tag_saved_qr'))),
-                        );
-                      },
+                      isLoading: _savingQr,
+                      onPressed: () => _saveQr(tag),
                     ),
                     const SizedBox(height: 22),
                     TextButton.icon(
@@ -148,15 +183,75 @@ class _QrCard extends StatefulWidget {
 }
 
 class _QrCardState extends State<_QrCard> {
+  bool _uploading = false;
+
   Future<void> _pickPhoto() async {
+    if (_uploading) return;
     final bytes = await ImageService.pickFromSheet(context);
     if (bytes == null) return;
-    await TagService.instance.setPhoto(widget.tag.id, bytes);
+
+    setState(() => _uploading = true);
+    try {
+      await TagService.instance.setPhoto(widget.tag.id, bytes);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.t('common_error'))));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Widget? _photo(Tag tag) {
+    Widget fallback() => Container(
+      height: 120,
+      color: FoundlyColors.mist,
+      child: const Icon(
+        Icons.broken_image_outlined,
+        color: FoundlyColors.mutedText,
+      ),
+    );
+
+    if (tag.photoBytes != null) {
+      return Image.memory(
+        tag.photoBytes!,
+        height: 180,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback(),
+      );
+    }
+
+    if (tag.photoPath != null && tag.photoPath!.isNotEmpty) {
+      return StorageImage(
+        path: tag.photoPath,
+        height: 180,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        loading: Container(
+          height: 180,
+          width: double.infinity,
+          color: FoundlyColors.mist,
+          child: const Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.4),
+            ),
+          ),
+        ),
+        fallback: fallback(),
+      );
+    }
+
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final tag = widget.tag;
+    final photo = _photo(tag);
+    final hasPhoto = photo != null;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
@@ -183,40 +278,28 @@ class _QrCardState extends State<_QrCard> {
             ],
           ),
           const SizedBox(height: 14),
-          if (tag.photoBytes != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.memory(
-                tag.photoBytes!,
-                height: 180,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  height: 120,
-                  color: FoundlyColors.mist,
-                  child: const Icon(
-                    Icons.broken_image_outlined,
-                    color: FoundlyColors.mutedText,
-                  ),
-                ),
-              ),
-            ),
+          if (photo != null) ...[
+            ClipRRect(borderRadius: BorderRadius.circular(16), child: photo),
             const SizedBox(height: 10),
           ],
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: _pickPhoto,
-              icon: Icon(
-                tag.photoBytes == null
-                    ? Icons.add_photo_alternate_outlined
-                    : Icons.photo_camera_outlined,
-                size: 18,
-              ),
+              onPressed: _uploading ? null : _pickPhoto,
+              icon: _uploading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2.2),
+                    )
+                  : Icon(
+                      hasPhoto
+                          ? Icons.photo_camera_outlined
+                          : Icons.add_photo_alternate_outlined,
+                      size: 18,
+                    ),
               label: Text(
-                tag.photoBytes == null
-                    ? S.t('tag_photo_add')
-                    : S.t('tag_photo_change'),
+                hasPhoto ? S.t('tag_photo_change') : S.t('tag_photo_add'),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,

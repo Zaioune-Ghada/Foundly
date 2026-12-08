@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/storage_image.dart';
 import '../models/tag.dart';
 import 'tag_status_pill.dart';
 
@@ -29,6 +31,29 @@ class TagCard extends StatefulWidget {
 class _TagCardState extends State<TagCard> {
   late bool _expanded = widget.initiallyExpanded;
 
+  Widget _thumbnail(Tag tag) {
+    Widget fallback() =>
+        Icon(tag.category.icon, color: FoundlyColors.electric, size: 24);
+
+    if (tag.photoBytes != null) {
+      return Image.memory(
+        tag.photoBytes!,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback(),
+      );
+    }
+
+    if (tag.photoPath != null && tag.photoPath!.isNotEmpty) {
+      return StorageImage(
+        path: tag.photoPath,
+        fit: BoxFit.cover,
+        fallback: fallback(),
+      );
+    }
+
+    return fallback();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tag = widget.tag;
@@ -55,22 +80,7 @@ class _TagCardState extends State<TagCard> {
                       width: 52,
                       height: 52,
                       color: FoundlyColors.mist,
-                      child: tag.photoBytes == null
-                          ? Icon(
-                              tag.category.icon,
-                              color: FoundlyColors.electric,
-                              size: 24,
-                            )
-                          : Image.memory(
-                              tag.photoBytes!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Icon(
-                                    tag.category.icon,
-                                    color: FoundlyColors.electric,
-                                    size: 24,
-                                  ),
-                            ),
+                      child: _thumbnail(tag),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -209,8 +219,9 @@ class _TagCardState extends State<TagCard> {
                           icon: Icons.delete_outline,
                           label: S.t('tag_delete'),
                           color: FoundlyColors.danger,
-                          background:
-                              FoundlyColors.danger.withValues(alpha: 0.1),
+                          background: FoundlyColors.danger.withValues(
+                            alpha: 0.1,
+                          ),
                           onTap: widget.onDelete,
                         ),
                       ),
@@ -229,9 +240,8 @@ class _TagCardState extends State<TagCard> {
     final scan = tag.lastScanAt;
     if (scan == null) return S.t('tag_no_scans');
     final now = DateTime.now();
-    final sameDay = scan.year == now.year &&
-        scan.month == now.month &&
-        scan.day == now.day;
+    final sameDay =
+        scan.year == now.year && scan.month == now.month && scan.day == now.day;
     final hh = scan.hour.toString().padLeft(2, '0');
     final mm = scan.minute.toString().padLeft(2, '0');
     if (sameDay) return 'Today $hh:$mm';
