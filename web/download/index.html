@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Get Foundly</title>
+    <link rel="icon" href="assets\images\logo.png" />
+    <style>
+      :root {
+        --midnight: #011c6d;
+        --royal: #0a2fa0;
+        --electric: #0a5bf0;
+        --sky: #3db8f7;
+        --mist: #e8f3ff;
+        --muted: #64748b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 32px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 15% 0%, #1b3fa8 0%, #011c6d 45%, #000d3d 100%);
+        color: #0f172a;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        padding: 34px 28px 28px;
+        border-radius: 28px;
+        background: #ffffff;
+        box-shadow: 0 24px 60px rgba(0, 8, 40, 0.45);
+        text-align: center;
+      }
+      .logo {
+        width: 84px;
+        height: 84px;
+        border-radius: 22px;
+        box-shadow: 0 10px 24px rgba(10, 91, 240, 0.28);
+      }
+      h1 {
+        margin: 16px 0 6px;
+        font-size: 30px;
+        letter-spacing: -0.6px;
+        color: var(--midnight);
+      }
+      .sub {
+        margin: 0 0 24px;
+        font-size: 15px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        padding: 16px 18px;
+        border-radius: 16px;
+        font-size: 16px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+      }
+      .btn:active {
+        transform: scale(0.985);
+      }
+      .primary {
+        background: linear-gradient(135deg, var(--electric), var(--sky));
+        color: #ffffff;
+        box-shadow: 0 12px 28px rgba(10, 91, 240, 0.35);
+      }
+      .ghost {
+        margin-top: 12px;
+        border: 1.5px solid #d9e5f8;
+        background: var(--mist);
+        color: var(--royal);
+      }
+      .meta {
+        margin: 12px 0 0;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .steps {
+        margin-top: 26px;
+        padding: 18px 18px 8px;
+        border-radius: 18px;
+        background: #f6f9ff;
+        border: 1px solid #e6eefb;
+        text-align: left;
+      }
+      .steps h2 {
+        margin: 0 0 10px;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        color: var(--royal);
+      }
+      .steps ol {
+        margin: 0;
+        padding-left: 20px;
+        font-size: 13.5px;
+        line-height: 1.65;
+        color: #334155;
+      }
+      .note {
+        margin: 18px 0 0;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      @media (max-width: 380px) {
+        .card {
+          padding: 26px 20px 22px;
+        }
+        h1 {
+          font-size: 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img class="logo" src="assets/images/logo.png" alt="Foundly" />
+      <h1>Foundly</h1>
+      <p class="sub">
+        Lost something? Found something?<br />Foundly connects the two.
+      </p>
+
+      <a class="btn primary" href="/apk">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Download for Android
+      </a>
+      <p class="meta">Android 7.0+ · APK</p>
+
+      <a class="btn ghost" href="/">Open Foundly in your browser</a>
+
+      <div class="steps">
+        <h2>How to install</h2>
+        <ol>
+          <li>Tap <b>Download for Android</b>.</li>
+          <li>Open the downloaded <b>foundly.apk</b> file.</li>
+          <li>If prompted, allow <b>Install unknown apps</b> for your browser.</li>
+          <li>Tap <b>Install</b>, then open Foundly.</li>
+        </ol>
+      </div>
+
+      <p class="note">
+        On iPhone or a computer? Use “Open Foundly in your browser”  the web
+        app works everywhere, no install needed.
+      </p>
+    </main>
+  </body>
+</html>

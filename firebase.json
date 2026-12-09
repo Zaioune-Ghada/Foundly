@@ -30,6 +30,18 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "source": "/apk",
+        "destination": "https://files.catbox.moe/h4x1eg.apk",
+        "type": 302
+      },
+      {
+        "source": "/download/foundly.apk",
+        "destination": "https://files.catbox.moe/h4x1eg.apk",
+        "type": 302
+      }
+    ],
     "rewrites": [
       {
         "source": "**",
