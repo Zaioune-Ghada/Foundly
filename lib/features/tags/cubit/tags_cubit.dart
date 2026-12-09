@@ -10,7 +10,6 @@ class TagsState {
   final bool loading;
 }
 
-/// Exposes the owner's tags (offline cache first, Firestore second) to the UI.
 class TagsCubit extends Cubit<TagsState> {
   TagsCubit(this.ownerId) : super(const TagsState()) {
     _service.addListener(_refresh);

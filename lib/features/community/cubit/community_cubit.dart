@@ -20,27 +20,8 @@ class CommunityState {
   final bool loading;
 
   bool get hasFilters => category != null || query.trim().isNotEmpty;
-
-  CommunityState copyWith({
-    List<CommunityPost>? posts,
-    PostCategory? category,
-    bool clearCategory = false,
-    String? query,
-    int? activeCount,
-    bool? loading,
-  }) {
-    return CommunityState(
-      posts: posts ?? this.posts,
-      category: clearCategory ? null : (category ?? this.category),
-      query: query ?? this.query,
-      activeCount: activeCount ?? this.activeCount,
-      loading: loading ?? this.loading,
-    );
-  }
 }
 
-/// State holder for the community feed. It listens to the offline-aware
-/// [CommunityService] and keeps search/category filtering out of the widget.
 class CommunityCubit extends Cubit<CommunityState> {
   CommunityCubit() : super(const CommunityState()) {
     _service.addListener(_refresh);
@@ -72,9 +53,7 @@ class CommunityCubit extends Cubit<CommunityState> {
     String? query,
   }) {
     if (isClosed) return;
-    final nextCategory = clearCategory
-        ? null
-        : (category ?? state.category);
+    final nextCategory = clearCategory ? null : (category ?? state.category);
     final nextQuery = query ?? state.query;
     emit(
       CommunityState(

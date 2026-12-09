@@ -1,10 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Converts Firestore values into JSON-safe values so they can be persisted in
-/// the local database, and back again.
-///
-/// Kept deliberately small: only the types Foundly actually stores are handled
-/// (timestamps, geopoints, document references, maps and lists).
 dynamic encodeFirestoreValue(dynamic value) {
   if (value == null) return null;
   if (value is Timestamp) {

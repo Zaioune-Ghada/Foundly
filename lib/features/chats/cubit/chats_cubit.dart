@@ -17,8 +17,6 @@ class ChatsState {
   final bool loading;
 }
 
-/// Owns the search/filter state of the chats list. The data itself comes from
-/// [ChatService], which is cached locally for offline use.
 class ChatsCubit extends Cubit<ChatsState> {
   ChatsCubit() : super(const ChatsState()) {
     _service.addListener(_refresh);

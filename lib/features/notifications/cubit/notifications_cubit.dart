@@ -22,12 +22,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     _sub = NotificationService.instance.stream().listen(
       (items) {
         if (isClosed) return;
-        emit(
-          NotificationsState(
-            items: items,
-            loading: false,
-          ),
-        );
+        emit(NotificationsState(items: items, loading: false));
       },
       onError: (Object error) {
         if (isClosed) return;

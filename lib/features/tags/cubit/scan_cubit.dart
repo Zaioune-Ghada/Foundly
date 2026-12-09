@@ -40,9 +40,6 @@ class ScanState {
   }
 }
 
-/// Drives the scan portal. Two modes:
-///  * [ScanMode.linkTag] – scan a tag you own and link it to an item.
-///  * [ScanMode.findTag] – you found an item: open the public finder portal.
 class ScanCubit extends Cubit<ScanState> {
   ScanCubit({ScanMode initialMode = ScanMode.linkTag})
     : super(ScanState(mode: initialMode));
@@ -67,7 +64,6 @@ class ScanCubit extends Cubit<ScanState> {
     return null;
   }
 
-  /// Resolves a scanned value (or a typed code) according to the active mode.
   Future<ScanResult> resolve(String raw) async {
     final tagId = extractTagId(raw);
     if (tagId == null) return const ScanResult(ScanOutcome.invalid);
