@@ -98,6 +98,7 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
       } catch (_) {
         // Keep manual entry available.
       }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(S.t('scan_invalid'))),
       );

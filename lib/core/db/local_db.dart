@@ -5,7 +5,6 @@ import 'db_factory_stub.dart'
     if (dart.library.js_interop) 'db_factory_web.dart';
 import 'firestore_json.dart';
 
-/// One cached document read back from the local database.
 class CachedDoc {
   const CachedDoc(this.id, this.data);
 
@@ -13,12 +12,6 @@ class CachedDoc {
   final Map<String, dynamic> data;
 }
 
-/// A tiny offline cache used as the first paint for every Firestore list.
-///
-/// It stores the *raw* Firestore maps (with timestamps encoded) so the models
-/// can rebuild themselves with the same `fromMap` constructors used online.
-/// Every call is best-effort: a broken cache must never break the app, so
-/// failures are swallowed and reported through [lastError].
 class LocalDb {
   LocalDb._();
 
@@ -60,7 +53,6 @@ class LocalDb {
     }
   }
 
-  /// Replaces a whole collection with [items] keyed by document id.
   Future<void> replaceAll(
     String store,
     Map<String, Map<String, dynamic>> items,
@@ -134,7 +126,6 @@ class LocalDb {
     }
   }
 
-  /// Removes cached documents that no longer exist remotely.
   Future<void> retainOnly(String store, Set<String> ids) async {
     try {
       final db = await _database();
@@ -153,7 +144,6 @@ class LocalDb {
   }
 }
 
-/// Store names, kept in one place to avoid typos.
 class LocalStores {
   LocalStores._();
 

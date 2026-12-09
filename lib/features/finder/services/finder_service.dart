@@ -55,7 +55,6 @@ class FinderService {
       );
 
       final itemName = (data["itemName"] ?? "Foundly Item") as String;
-      final rawMsg = (data["messageToFinder"] ?? "") as String;
       final showFirstName = (data["showFirstName"] ?? false) as bool;
       final ownerId = (data["ownerId"] ?? "") as String;
 
