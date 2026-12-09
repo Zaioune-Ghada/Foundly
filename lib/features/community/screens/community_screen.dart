@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
@@ -8,6 +9,8 @@ import '../../../core/widgets/foundly_drawer.dart';
 import '../../../core/widgets/foundly_notifications_button.dart';
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
+import '../../chats/screens/chat_screen.dart';
+import '../cubit/community_cubit.dart';
 import '../models/community_post.dart';
 import '../models/post_enums.dart';
 import '../services/community_service.dart';
@@ -22,12 +25,12 @@ class CommunityScreen extends StatefulWidget {
 
 class _CommunityScreenState extends State<CommunityScreen> {
   final TextEditingController _searchController = TextEditingController();
-  PostCategory? _category;
-  String _query = '';
+  late final CommunityCubit _cubit = CommunityCubit();
 
   @override
   void dispose() {
     _searchController.dispose();
+    _cubit.close();
     super.dispose();
   }
 
@@ -44,14 +47,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
           xp: 0,
         );
 
-    return ListenableBuilder(
-      listenable: CommunityService.instance,
-      builder: (context, _) {
-        final posts = CommunityService.instance.feed(
-          category: _category,
-          query: _query,
-        );
-        final hasFilters = _category != null || _query.trim().isNotEmpty;
+    return BlocBuilder<CommunityCubit, CommunityState>(
+      bloc: _cubit,
+      builder: (context, state) {
+        final posts = state.posts;
+        final hasFilters = state.hasFilters;
 
         return Scaffold(
           backgroundColor: FoundlyColors.ice,
@@ -113,7 +113,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               const SizedBox(height: 16),
               TextField(
                 controller: _searchController,
-                onChanged: (value) => setState(() => _query = value),
+                onChanged: _cubit.setQuery,
                 decoration: InputDecoration(
                   hintText: S.t('community_search'),
                   hintStyle: const TextStyle(
@@ -152,16 +152,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   children: [
                     _CategoryChip(
                       label: S.t('all'),
-                      selected: _category == null,
-                      onTap: () => setState(() => _category = null),
+                      selected: state.category == null,
+                      onTap: () => _cubit.setCategory(null),
                     ),
                     for (final category in PostCategory.values) ...[
                       const SizedBox(width: 8),
                       _CategoryChip(
                         label: S.t(category.labelKey),
                         icon: category.icon,
-                        selected: _category == category,
-                        onTap: () => setState(() => _category = category),
+                        selected: state.category == category,
+                        onTap: () => _cubit.setCategory(category),
                       ),
                     ],
                   ],
@@ -171,7 +171,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               Row(
                 children: [
                   Text(
-                    '${CommunityService.instance.activeCount} ${S.t('community_active_reports')}',
+                    '${state.activeCount} ${S.t('community_active_reports')}',
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -204,10 +204,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   showClear: hasFilters,
                   onClear: () {
                     _searchController.clear();
-                    setState(() {
-                      _query = '';
-                      _category = null;
-                    });
+                    _cubit.clearFilters();
                   },
                 )
               else
@@ -218,11 +215,31 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         post.userId ==
                         (AuthService.instance.currentUserId ?? 'usr_demo_01'),
                     onSeen: () async {
-                      await CommunityService.instance.markSeen(post.id);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(S.t('community_notified'))),
-                      );
+                      final messenger = ScaffoldMessenger.of(context);
+                      await _cubit.markSeen(post.id);
+                      try {
+                        final chatId = await _cubit.startChat(post);
+                        if (!context.mounted) return;
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ChatScreen(chatId: chatId),
+                          ),
+                        );
+                      } catch (error) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              error is Exception
+                                  ? error.toString().replaceFirst(
+                                      'Exception: ',
+                                      '',
+                                    )
+                                  : S.t('common_error'),
+                            ),
+                          ),
+                        );
+                      }
                     },
                     onEdit: () =>
                         context.push('/community/create', extra: post),

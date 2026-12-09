@@ -20,6 +20,7 @@ import '../../features/tags/screens/create_tag_screen.dart';
 import '../../features/tags/screens/my_tags_screen.dart';
 import '../../features/tags/screens/scan_to_link_screen.dart';
 import '../../features/tags/screens/tag_details_screen.dart';
+import '../../features/tags/cubit/scan_cubit.dart';
 
 class AppRoutes {
   static final GoRouter router = GoRouter(
@@ -99,7 +100,11 @@ class AppRoutes {
       // '/tags/scan' and '/tags/create' must stay BEFORE '/tags/:tagId'
       GoRoute(
         path: '/tags/scan',
-        builder: (context, state) => const ScanToLinkScreen(),
+        builder: (context, state) => ScanToLinkScreen(
+          initialMode: state.uri.queryParameters['mode'] == 'finder'
+              ? ScanMode.findTag
+              : ScanMode.linkTag,
+        ),
       ),
 
       GoRoute(

@@ -12,10 +12,33 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 $logoPath = (Resolve-Path "assets\images\logo.png").Path
 $logo = New-Object System.Drawing.Bitmap($logoPath)
 
-# ---- locate the emblem (alpha bounding box in the upper part of the logo) ----
-$limitY = [int]($logo.Height * 0.64)
+# ---- remove the "Foundly" wordmark, keep the pin + ring emblem ----
+# The wordmark letters start around 56% of the height; the pin tip ends just
+# above the x-height letters, so mask by region instead of a straight crop.
+$wordTop = [int]($logo.Height * 0.557)      # ascenders (F, d, l) start here
+$xLeft = [int]($logo.Width * 0.177)         # "F" right edge
+$xRight = [int]($logo.Width * 0.702)        # "d" left edge
+$xHeight = [int]($logo.Height * 0.632)      # o/u/n tops start here
+
+$r = New-Object System.Drawing.Rectangle(0, 0, $logo.Width, $logo.Height)
+$data = $logo.LockBits($r, [System.Drawing.Imaging.ImageLockMode]::ReadWrite,
+  [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$stride = $data.Stride
+$bytes = New-Object byte[] ($stride * $logo.Height)
+[System.Runtime.InteropServices.Marshal]::Copy($data.Scan0, $bytes, 0, $bytes.Length)
+for ($y = 0; $y -lt $logo.Height; $y++) {
+  for ($x = 0; $x -lt $logo.Width; $x++) {
+    $drop = ($y -ge $xHeight) -or ($y -ge $wordTop -and ($x -lt $xLeft -or $x -gt $xRight))
+    if ($drop) { $bytes[$y * $stride + $x * 4 + 3] = 0 }
+    elseif ($bytes[$y * $stride + $x * 4 + 3] -lt 170) { $bytes[$y * $stride + $x * 4 + 3] = 0 }
+  }
+}
+[System.Runtime.InteropServices.Marshal]::Copy($bytes, 0, $data.Scan0, $bytes.Length)
+$logo.UnlockBits($data)
+
+# ---- locate the emblem (alpha bounding box) ----
 $minX = $logo.Width; $minY = $logo.Height; $maxX = 0; $maxY = 0
-for ($y = 0; $y -lt $limitY; $y++) {
+for ($y = 0; $y -lt $logo.Height; $y++) {
   for ($x = 0; $x -lt $logo.Width; $x++) {
     if ($logo.GetPixel($x, $y).A -gt 24) {
       if ($x -lt $minX) { $minX = $x }

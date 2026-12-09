@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
@@ -8,18 +9,32 @@ import '../../../core/widgets/foundly_drawer.dart';
 import '../../../core/widgets/foundly_notifications_button.dart';
 import '../../auth/models/app_user.dart';
 import '../../auth/services/auth_service.dart';
+import '../cubit/tags_cubit.dart';
 import '../models/tag.dart';
-import '../services/tag_service.dart';
 import '../widgets/tag_card.dart';
 import '../widgets/xp_level_card.dart';
 
-class MyTagsScreen extends StatelessWidget {
+class MyTagsScreen extends StatefulWidget {
   const MyTagsScreen({super.key});
+
+  @override
+  State<MyTagsScreen> createState() => _MyTagsScreenState();
+}
+
+class _MyTagsScreenState extends State<MyTagsScreen> {
+  late final String _ownerId =
+      AuthService.instance.currentUser?.id ?? 'usr_demo_01';
+  late final TagsCubit _cubit = TagsCubit(_ownerId);
+
+  @override
+  void dispose() {
+    _cubit.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = AuthService.instance.currentUser;
-    final ownerId = user?.id ?? 'usr_demo_01';
 
     // The drawer needs a non-null user, so fall back to a demo one.
     final drawerUser =
@@ -32,10 +47,10 @@ class MyTagsScreen extends StatelessWidget {
           xp: 0,
         );
 
-    return ListenableBuilder(
-      listenable: TagService.instance,
-      builder: (context, _) {
-        final tags = TagService.instance.tagsFor(ownerId);
+    return BlocBuilder<TagsCubit, TagsState>(
+      bloc: _cubit,
+      builder: (context, state) {
+        final tags = state.tags;
 
         return Scaffold(
           backgroundColor: FoundlyColors.ice,
@@ -122,7 +137,7 @@ class MyTagsScreen extends StatelessWidget {
     );
 
     if (confirmed == true) {
-      await TagService.instance.deleteTag(tag.id);
+      await _cubit.deleteTag(tag.id);
     }
   }
 }

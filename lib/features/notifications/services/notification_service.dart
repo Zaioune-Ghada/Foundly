@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../../core/db/local_db.dart';
 import '../models/app_notification.dart';
 
 class NotificationService {
@@ -37,6 +40,7 @@ class NotificationService {
     required String body,
     String chatId = '',
     String place = '',
+    String link = '',
   }) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
@@ -53,6 +57,7 @@ class NotificationService {
       'body': body,
       'chatId': chatId,
       'place': place,
+      'link': link,
       'read': false,
       'createdAt': FieldValue.serverTimestamp(),
     };
@@ -69,6 +74,7 @@ class NotificationService {
     required String body,
     String chatId = '',
     String place = '',
+    String link = '',
   }) async {
     final currentUid = _auth.currentUser?.uid;
 
@@ -83,6 +89,7 @@ class NotificationService {
       'body': body,
       'chatId': chatId,
       'place': place,
+      'link': link,
       'read': false,
       'createdAt': FieldValue.serverTimestamp(),
     });
@@ -93,21 +100,45 @@ class NotificationService {
   // Listen to notifications
   // ------------------------------------------------------------
 
-  Stream<List<AppNotification>> stream() {
-    return _auth.authStateChanges().asyncExpand((user) {
+  Stream<List<AppNotification>> stream() async* {
+    await for (final user in _auth.authStateChanges()) {
       if (user == null) {
-        return Stream.value(<AppNotification>[]);
+        yield <AppNotification>[];
+        continue;
       }
 
-      return _notificationsRef(user.uid)
-          .orderBy('createdAt', descending: true)
-          .snapshots()
-          .map(
-            (snapshot) => snapshot.docs
-                .map((doc) => AppNotification.fromDoc(doc))
-                .toList(),
+      final store = LocalStores.notificationsFor(user.uid);
+
+      // Offline first: show what we already have on this device, then let the
+      // Firestore stream replace it as soon as a connection is available.
+      final cached = await LocalDb.instance.readAll(store);
+      if (cached.isNotEmpty) {
+        final items = cached
+            .map((doc) => AppNotification.fromMap(doc.id, doc.data))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        yield items;
+      }
+
+      try {
+        await for (final snapshot
+            in _notificationsRef(user.uid)
+                .orderBy('createdAt', descending: true)
+                .snapshots()) {
+          unawaited(
+            LocalDb.instance.replaceAll(store, {
+              for (final doc in snapshot.docs) doc.id: doc.data(),
+            }),
           );
-    });
+          yield snapshot.docs
+              .map((doc) => AppNotification.fromDoc(doc))
+              .toList();
+        }
+      } catch (error) {
+        // The cache (when present) is already on screen.
+        debugPrint('notifications stream error: $error');
+      }
+    }
   }
 
   // ------------------------------------------------------------

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../models/chat.dart';
-import '../services/chat_service.dart';
+import '../cubit/chats_cubit.dart';
 import '../widgets/chat_tile.dart';
 import 'chat_screen.dart';
 import '../../../core/widgets/foundly_notifications_button.dart';
@@ -20,9 +20,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
 
   final TextEditingController _searchController =
       TextEditingController();
-
-  String _selectedFilter = 'All';
-  String _searchQuery = '';
+  late final ChatsCubit _cubit = ChatsCubit();
 
   final List<String> _filters = [
     'All',
@@ -31,45 +29,18 @@ class _ChatsScreenState extends State<ChatsScreen> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-
-    _searchController.addListener(() {
-      setState(() {
-        _searchQuery = _searchController.text.trim().toLowerCase();
-      });
-    });
-  }
-
-  @override
   void dispose() {
     _searchController.dispose();
+    _cubit.close();
     super.dispose();
-  }
-
-  List<Chat> _filteredChats(List<Chat> chats) {
-    return chats.where((chat) {
-      final roleMatches = _selectedFilter == 'All' ||
-          (_selectedFilter == 'As owner' && chat.role == 'Owner') ||
-          (_selectedFilter == 'As finder' && chat.role == 'Finder');
-
-      final queryMatches =
-          chat.participantName.toLowerCase().contains(_searchQuery) ||
-          chat.itemName.toLowerCase().contains(_searchQuery) ||
-          chat.lastMessage.toLowerCase().contains(_searchQuery);
-
-      return roleMatches && queryMatches;
-    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final service = ChatService.instance;
-
-    return AnimatedBuilder(
-      animation: service,
-      builder: (context, _) {
-        final chats = _filteredChats(service.chats);
+    return BlocBuilder<ChatsCubit, ChatsState>(
+      bloc: _cubit,
+      builder: (context, state) {
+        final chats = state.chats;
 
         return Scaffold(
           backgroundColor: background,
@@ -103,6 +74,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
                 child: TextField(
                   controller: _searchController,
+                  onChanged: _cubit.setQuery,
                   decoration: InputDecoration(
                     hintText: 'Search conversations',
                     hintStyle: const TextStyle(fontSize: 12),
@@ -111,7 +83,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
                       size: 20,
                       color: Color(0xFF94A3B8),
                     ),
-                    suffixIcon: _searchQuery.isNotEmpty
+                    suffixIcon: state.query.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.close),
                             onPressed: _searchController.clear,
@@ -149,17 +121,13 @@ class _ChatsScreenState extends State<ChatsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Row(
                   children: _filters.map((filter) {
-                    final selected = filter == _selectedFilter;
+                    final selected = filter == state.filter;
 
                     return Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedFilter = filter;
-                            });
-                          },
+                          onTap: () => _cubit.setFilter(filter),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               vertical: 10,

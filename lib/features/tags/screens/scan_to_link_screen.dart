@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
+import '../cubit/scan_cubit.dart';
 import '../services/tag_service.dart';
 
-/// Step 1 of the link flow: scan a tag QR with the camera, or type the code
-/// printed under it. A scan opens the tag when it already exists, otherwise it
-/// continues to the "link new tag" form.
+/// Step 1 of the link flow. It offers two clear choices:
+///  * link a new tag you bought, or
+///  * scan a tag you found as a finder and contact the owner.
 class ScanToLinkScreen extends StatefulWidget {
-  const ScanToLinkScreen({super.key});
+  final ScanMode initialMode;
+
+  const ScanToLinkScreen({super.key, this.initialMode = ScanMode.linkTag});
 
   @override
   State<ScanToLinkScreen> createState() => _ScanToLinkScreenState();
@@ -25,6 +29,8 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
     formats: const <BarcodeFormat>[BarcodeFormat.qrCode],
   );
 
+  late final ScanCubit _cubit = ScanCubit(initialMode: widget.initialMode);
+
   late final AnimationController _laser = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2200),
@@ -36,6 +42,7 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
   @override
   void dispose() {
     _laser.dispose();
+    _cubit.close();
     _controller.dispose();
     super.dispose();
   }
@@ -50,6 +57,17 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
     }
   }
 
+  Future<void> _setMode(ScanMode mode) async {
+    if (_cubit.state.mode == mode) return;
+    _cubit.setMode(mode);
+    _handled = false;
+    try {
+      await _controller.start();
+    } catch (_) {
+      // Camera may be unavailable; manual entry still works.
+    }
+  }
+
   Future<void> _onDetect(BarcodeCapture capture) async {
     if (_handled) return;
 
@@ -58,9 +76,11 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
         : capture.barcodes.first.rawValue;
     if (raw == null) return;
 
-    final tagId = _extractTagId(raw);
-    if (tagId == null) return;
+    await _handleRaw(raw);
+  }
 
+  Future<void> _handleRaw(String raw) async {
+    if (_handled) return;
     _handled = true;
     try {
       await _controller.stop();
@@ -68,23 +88,36 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
       // Already stopped.
     }
 
+    final result = await _cubit.resolve(raw);
     if (!mounted) return;
-    final exists = TagService.instance.byId(tagId) != null;
-    context.pushReplacement(
-      exists ? '/tags/$tagId' : '/tags/create?code=$tagId',
-    );
-  }
 
-  static String? _extractTagId(String raw) {
-    final upper = raw.trim().toUpperCase();
-    final match = RegExp(r'TAG-[A-Z0-9]{4,12}').firstMatch(upper);
-    if (match != null) return match.group(0);
-
-    if (upper.contains('/T/')) {
-      final segment = upper.split('/T/').last.split('?').first.split('/').first;
-      if (segment.isNotEmpty) return TagService.normaliseCode(segment);
+    if (result.isInvalid) {
+      _handled = false;
+      try {
+        await _controller.start();
+      } catch (_) {
+        // Keep manual entry available.
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.t('scan_invalid'))),
+      );
+      return;
     }
-    return null;
+
+    switch (result.outcome) {
+      case ScanOutcome.finderPortal:
+        context.pushReplacement('/t/${result.tagId}');
+        break;
+      case ScanOutcome.openTag:
+        context.pushReplacement('/tags/${result.tagId}');
+        break;
+      case ScanOutcome.createTag:
+        context.pushReplacement('/tags/create?code=${result.tagId}');
+        break;
+      case ScanOutcome.invalid:
+        _handled = false;
+        break;
+    }
   }
 
   Future<void> _enterCodeManually() async {
@@ -94,45 +127,52 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
     );
 
     if (code == null || !mounted) return;
-    final exists = TagService.instance.byId(code) != null;
-    context.pushReplacement(exists ? '/tags/$code' : '/tags/create?code=$code');
+    await _handleRaw(code);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _navy,
-      body: Column(
-        children: [
-          Expanded(
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-                child: Column(
-                  children: [
-                    _topBar(),
-                    const Spacer(),
-                    _viewfinder(),
-                    const Spacer(),
-                    Text(
-                      S.t('scan_align'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white70,
-                      ),
+    return BlocBuilder<ScanCubit, ScanState>(
+      bloc: _cubit,
+      builder: (context, state) {
+        final isFinder = state.mode == ScanMode.findTag;
+        return Scaffold(
+          backgroundColor: _navy,
+          body: Column(
+            children: [
+              Expanded(
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                    child: Column(
+                      children: [
+                        _topBar(),
+                        const Spacer(),
+                        _viewfinder(),
+                        const Spacer(),
+                        Text(
+                          isFinder
+                              ? S.t('scan_align_finder')
+                              : S.t('scan_align'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white70,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              _bottomSheet(context, state),
+            ],
           ),
-          _bottomSheet(context),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -250,7 +290,8 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
     );
   }
 
-  Widget _bottomSheet(BuildContext context) {
+  Widget _bottomSheet(BuildContext context, ScanState state) {
+    final isFinder = state.mode == ScanMode.findTag;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
@@ -274,8 +315,10 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
               ),
             ),
             const SizedBox(height: 18),
+            _modeSelector(state.mode),
+            const SizedBox(height: 18),
             Text(
-              S.t('scan_title'),
+              isFinder ? S.t('scan_find_title') : S.t('scan_title'),
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
@@ -285,13 +328,17 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              S.t('scan_subtitle'),
+              isFinder ? S.t('scan_find_subtitle') : S.t('scan_subtitle'),
               style: const TextStyle(
                 fontSize: 13,
                 height: 1.45,
                 color: FoundlyColors.mutedText,
               ),
             ),
+            if (state.resolving) ...[
+              const SizedBox(height: 14),
+              const LinearProgressIndicator(minHeight: 3),
+            ],
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
@@ -299,7 +346,9 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
                 onPressed: _enterCodeManually,
                 icon: const Icon(Icons.edit_outlined, size: 19),
                 label: Text(
-                  S.t('scan_enter_manual'),
+                  isFinder
+                      ? S.t('scan_enter_manual_finder')
+                      : S.t('scan_enter_manual'),
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
@@ -318,12 +367,106 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
             const SizedBox(height: 12),
             Center(
               child: Text(
-                S.t('scan_helper'),
+                isFinder ? S.t('scan_helper_finder') : S.t('scan_helper'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 11.5,
                   color: FoundlyColors.mutedText,
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _modeSelector(ScanMode mode) {
+    return Row(
+      children: [
+        Expanded(
+          child: _ModeCard(
+            icon: Icons.add_circle_outline,
+            label: S.t('scan_mode_link'),
+            subtitle: S.t('scan_mode_link_sub'),
+            selected: mode == ScanMode.linkTag,
+            onTap: () => _setMode(ScanMode.linkTag),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _ModeCard(
+            icon: Icons.travel_explore,
+            label: S.t('scan_mode_find'),
+            subtitle: S.t('scan_mode_find_sub'),
+            selected: mode == ScanMode.findTag,
+            onTap: () => _setMode(ScanMode.findTag),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ModeCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeCard({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? FoundlyColors.mist : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? FoundlyColors.electric : FoundlyColors.border,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              icon,
+              size: 22,
+              color: selected
+                  ? FoundlyColors.electric
+                  : FoundlyColors.mutedText,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: FoundlyColors.midnight,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10.5,
+                height: 1.35,
+                color: FoundlyColors.mutedText,
               ),
             ),
           ],

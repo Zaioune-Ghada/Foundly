@@ -4,6 +4,7 @@ import "dart:math";
 import "package:cloud_firestore/cloud_firestore.dart";
 import "package:flutter/foundation.dart";
 
+import "../../../core/db/local_db.dart";
 import "../../../core/services/firebase_bootstrap.dart";
 import "../../../core/services/supabase_storage_service.dart";
 import "../models/tag.dart";
@@ -26,24 +27,57 @@ class TagService extends ChangeNotifier {
     _listeningOwnerId = ownerId;
     _sub?.cancel();
 
+    // Paint instantly from the last session, then refresh from Firestore.
+    unawaited(_hydrateTags(ownerId));
+
     FirebaseBootstrap.ensure().then((_) {
       _sub = _tagsRef.where("ownerId", isEqualTo: ownerId).snapshots().listen((
         snap,
       ) {
-        final localBytes = <String, Uint8List?>{
-          for (final t in _tags) t.id: t.photoBytes,
-        };
-        _tags
-          ..clear()
-          ..addAll(
-            snap.docs.map((doc) {
-              final parsed = Tag.fromMap(doc.id, doc.data());
-              return parsed.copyWith(photoBytes: localBytes[doc.id]);
-            }),
-          );
-        notifyListeners();
+        unawaited(
+          LocalDb.instance.replaceAll(LocalStores.tags, {
+            for (final doc in snap.docs) doc.id: doc.data(),
+          }),
+        );
+        _applySnapshot(snap.docs);
+      }, onError: (Object error) {
+        debugPrint("tags stream error: $error");
+        unawaited(_hydrateTags(ownerId, force: true));
       });
     });
+  }
+
+  void _applySnapshot(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    final localBytes = <String, Uint8List?>{
+      for (final t in _tags) t.id: t.photoBytes,
+    };
+    _tags
+      ..clear()
+      ..addAll(
+        docs.map((doc) {
+          final parsed = Tag.fromMap(doc.id, doc.data());
+          return parsed.copyWith(photoBytes: localBytes[doc.id]);
+        }),
+      );
+    notifyListeners();
+  }
+
+  Future<void> _hydrateTags(String ownerId, {bool force = false}) async {
+    if (_tags.isNotEmpty && !force) return;
+    final cached = await LocalDb.instance.readAll(LocalStores.tags);
+    if (cached.isEmpty) return;
+    if (_tags.isNotEmpty && !force) return;
+    final parsed = cached
+        .map((doc) => Tag.fromMap(doc.id, doc.data))
+        .where((tag) => tag.ownerId == ownerId)
+        .toList();
+    if (parsed.isEmpty) return;
+    _tags
+      ..clear()
+      ..addAll(parsed);
+    notifyListeners();
   }
 
   List<Tag> tagsFor(String ownerId) {
@@ -65,11 +99,23 @@ class TagService extends ChangeNotifier {
   }
 
   Future<Tag?> fetchById(String tagId) async {
-    await FirebaseBootstrap.ensure();
-    final doc = await _tagsRef.doc(tagId).get();
-    final data = doc.data();
-    if (!doc.exists || data == null) return null;
-    return Tag.fromMap(doc.id, data);
+    try {
+      await FirebaseBootstrap.ensure();
+      final doc = await _tagsRef.doc(tagId).get();
+      final data = doc.data();
+      if (!doc.exists || data == null) {
+        await LocalDb.instance.delete(LocalStores.tags, tagId);
+        return null;
+      }
+      final tag = Tag.fromMap(doc.id, data);
+      unawaited(LocalDb.instance.put(LocalStores.tags, tag.id, data));
+      return tag;
+    } catch (error) {
+      // Offline: fall back to the last copy we saw on this device.
+      debugPrint("tags fetch error: $error");
+      final cached = await LocalDb.instance.readOne(LocalStores.tags, tagId);
+      return cached == null ? null : Tag.fromMap(cached.id, cached.data);
+    }
   }
 
   Future<Tag> createTag({

@@ -1,5 +1,9 @@
-import "package:cloud_firestore/cloud_firestore.dart";
+import "dart:async";
 
+import "package:cloud_firestore/cloud_firestore.dart";
+import "package:flutter/foundation.dart";
+
+import "../../../core/db/local_db.dart";
 import "../../../core/services/firebase_bootstrap.dart";
 import "../../chats/services/chat_service.dart";
 import "../models/found_report.dart";
@@ -28,39 +32,70 @@ class FinderService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   Future<PublicFoundItem?> getPublicItem(String tagId) async {
-    await FirebaseBootstrap.ensure();
     final clean = tagId.trim().toUpperCase();
     if (clean.isEmpty) return null;
 
-    var snap = await _db.collection("tags").doc(clean).get();
-    if (!snap.exists && !clean.startsWith("TAG-")) {
-      snap = await _db.collection("tags").doc("TAG-$clean").get();
-    }
-    final data = snap.data();
-    if (!snap.exists || data == null) return null;
+    try {
+      await FirebaseBootstrap.ensure();
+      var snap = await _db.collection("tags").doc(clean).get();
+      var resolvedId = clean;
+      if (!snap.exists && !clean.startsWith("TAG-")) {
+        resolvedId = "TAG-$clean";
+        snap = await _db.collection("tags").doc(resolvedId).get();
+      }
+      final data = snap.data();
+      if (!snap.exists || data == null) {
+        await LocalDb.instance.delete(LocalStores.tags, clean);
+        await LocalDb.instance.delete(LocalStores.tags, resolvedId);
+        return null;
+      }
 
+      unawaited(
+        LocalDb.instance.put(LocalStores.tags, resolvedId, data),
+      );
+
+      final itemName = (data["itemName"] ?? "Foundly Item") as String;
+      final rawMsg = (data["messageToFinder"] ?? "") as String;
+      final showFirstName = (data["showFirstName"] ?? false) as bool;
+      final ownerId = (data["ownerId"] ?? "") as String;
+
+      var ownerLabel = "$itemName’s owner";
+      if (showFirstName && ownerId.isNotEmpty) {
+        // The finder portal is public. Anonymous auth is enough for the
+        // `users/{uid}` read rule, and a failure must not hide the whole tag.
+        try {
+          await ChatService.instance.ensureSignedIn();
+          final userSnap = await _db.collection("users").doc(ownerId).get();
+          final fullName = (userSnap.data()?["name"] ?? "") as String;
+          final first = fullName.trim().split(RegExp(r"\s+")).first;
+          if (first.isNotEmpty) ownerLabel = first;
+        } catch (_) {
+          // Keep the generic label when anonymous auth or the read is blocked.
+        }
+      }
+
+      return _itemFromMap(resolvedId, data, ownerLabel);
+    } catch (error) {
+      // Offline (or Firestore unavailable): use the last copy on this device.
+      debugPrint("finder public item error: $error");
+      final cached =
+          await LocalDb.instance.readOne(LocalStores.tags, clean) ??
+          await LocalDb.instance.readOne(LocalStores.tags, "TAG-$clean");
+      if (cached == null) return null;
+      final name = (cached.data["itemName"] ?? "Foundly Item") as String;
+      return _itemFromMap(cached.id, cached.data, "$name’s owner");
+    }
+  }
+
+  PublicFoundItem _itemFromMap(
+    String id,
+    Map<String, dynamic> data,
+    String ownerLabel,
+  ) {
     final itemName = (data["itemName"] ?? "Foundly Item") as String;
     final rawMsg = (data["messageToFinder"] ?? "") as String;
-    final showFirstName = (data["showFirstName"] ?? false) as bool;
-    final ownerId = (data["ownerId"] ?? "") as String;
-
-    var ownerLabel = "$itemName’s owner";
-    if (showFirstName && ownerId.isNotEmpty) {
-      // The finder portal is public. Anonymous auth is enough for the
-      // `users/{uid}` read rule, and a failure must not hide the whole tag.
-      try {
-        await ChatService.instance.ensureSignedIn();
-        final userSnap = await _db.collection("users").doc(ownerId).get();
-        final fullName = (userSnap.data()?["name"] ?? "") as String;
-        final first = fullName.trim().split(RegExp(r"\s+")).first;
-        if (first.isNotEmpty) ownerLabel = first;
-      } catch (_) {
-        // Keep the generic label when anonymous auth or the read is blocked.
-      }
-    }
-
     return PublicFoundItem(
-      tagId: snap.id,
+      tagId: id,
       name: itemName,
       description: rawMsg.isNotEmpty
           ? rawMsg
@@ -69,7 +104,7 @@ class FinderService {
           .trim(),
       category: (data["category"] ?? "Personal item") as String,
       ownerDisplayName: ownerLabel,
-      ownerId: ownerId,
+      ownerId: (data["ownerId"] ?? "") as String,
     );
   }
 

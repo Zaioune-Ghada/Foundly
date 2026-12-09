@@ -1,11 +1,11 @@
 {
-    "name": "foundly",
-    "short_name": "foundly",
+    "name": "Foundly",
+    "short_name": "Foundly",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#0A2FA0",
+    "description": "Foundly connects lost items with their owners through QR tags and a lost-and-found community.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

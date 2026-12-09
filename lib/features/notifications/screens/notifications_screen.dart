@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../chats/screens/chat_screen.dart';
+import '../cubit/notifications_cubit.dart';
 import '../models/app_notification.dart';
 import '../services/notification_service.dart';
 
@@ -14,8 +17,13 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final NotificationService _service = NotificationService.instance;
-  late final Stream<List<AppNotification>> _stream = _service.stream();
+  late final NotificationsCubit _cubit = NotificationsCubit();
+
+  @override
+  void dispose() {
+    _cubit.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +52,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.tune, color: FoundlyColors.midnight),
             onSelected: (v) {
-              if (v == 'read') _service.markAllRead();
+              if (v == 'read') _cubit.markAllRead();
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'read', child: Text('Mark all as read')),
@@ -52,16 +60,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: StreamBuilder<List<AppNotification>>(
-        stream: _stream,
-        builder: (context, snap) {
-          if (snap.hasError) {
+      body: BlocBuilder<NotificationsCubit, NotificationsState>(
+        bloc: _cubit,
+        builder: (context, state) {
+          if (state.error != null && state.items.isEmpty) {
             return const Center(child: Text('Could not load notifications'));
           }
-          if (!snap.hasData) {
+          if (state.loading && state.items.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
-          final items = snap.data!;
+          final items = state.items;
           if (items.isEmpty) return _empty();
 
           final now = DateTime.now();
@@ -194,6 +202,10 @@ void _open(BuildContext context, AppNotification n) {
       context,
       MaterialPageRoute(builder: (_) => ChatScreen(chatId: n.chatId)),
     );
+    return;
+  }
+  if (n.link.isNotEmpty) {
+    launchUrl(Uri.parse(n.link), mode: LaunchMode.externalApplication);
   }
 }
 
@@ -337,6 +349,33 @@ class _NotifTile extends StatelessWidget {
                           ),
                         ),
                     ],
+                  ),
+                ),
+              ],
+              if (n.link.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchUrl(
+                      Uri.parse(n.link),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    icon: const Icon(Icons.bolt, size: 17),
+                    label: Text(S.t('notif_claim_xp')),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: FoundlyColors.electric,
+                      side: const BorderSide(color: FoundlyColors.border),
+                      backgroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(40),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ],

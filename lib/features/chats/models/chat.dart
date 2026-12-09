@@ -53,7 +53,14 @@ class Chat {
   }) : messages = messages ?? <Message>[];
 
   factory Chat.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc, String myUid) {
-    final d = doc.data() ?? <String, dynamic>{};
+    return Chat.fromMap(doc.id, doc.data() ?? <String, dynamic>{}, myUid);
+  }
+
+  factory Chat.fromMap(
+    String id,
+    Map<String, dynamic> d,
+    String myUid,
+  ) {
     final ownerId = (d['ownerId'] ?? '') as String;
     final finderId = (d['finderId'] ?? '') as String;
     final modern = ownerId.isNotEmpty; // false for old demo chats
@@ -87,14 +94,18 @@ class Chat {
     final locationText = (d['locationText'] ?? '') as String;
 
     return Chat(
-      id: doc.id,
+      id: id,
       myUid: myUid,
       participantName: participantName,
       headerName: headerName,
       itemName: itemName,
       role: role,
       lastMessage: (d['lastMessage'] ?? '') as String,
-      lastMessageTime: lastTs is Timestamp ? lastTs.toDate() : DateTime.now(),
+      lastMessageTime: lastTs is Timestamp
+          ? lastTs.toDate()
+          : lastTs is DateTime
+          ? lastTs
+          : DateTime.now(),
       unreadCount: unread,
       isUnread: unread > 0,
       hasLocation: modern
@@ -105,7 +116,11 @@ class Chat {
       finderAnonymous: d['finderAnonymous'] == true,
       tagId: (d['tagId'] ?? '') as String,
       locationText: locationText,
-      scannedAt: scanTs is Timestamp ? scanTs.toDate() : null,
+      scannedAt: scanTs is Timestamp
+          ? scanTs.toDate()
+          : scanTs is DateTime
+          ? scanTs
+          : null,
       status: (d['status'] ?? 'open') as String,
       contactShared: shared,
     );

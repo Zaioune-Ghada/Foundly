@@ -4,6 +4,8 @@ import "package:cloud_firestore/cloud_firestore.dart";
 import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/foundation.dart";
 
+import "../../../core/config/app_links.dart";
+import "../../../core/db/local_db.dart";
 import "../../../core/services/firebase_bootstrap.dart";
 import "../../../core/services/push_service.dart";
 import "../../notifications/services/notification_service.dart";
@@ -65,11 +67,17 @@ class ChatService extends ChangeNotifier {
   }
 
   void _listenUserChats(String myUid) {
+    unawaited(_hydrateChats(myUid));
     _chatSub = _chatsRef
         .where("participantIds", arrayContains: myUid)
         .snapshots()
         .listen(
           (snap) {
+            unawaited(
+              LocalDb.instance.replaceAll(LocalStores.chatsFor(myUid), {
+                for (final doc in snap.docs) doc.id: doc.data(),
+              }),
+            );
             final loaded = snap.docs.map((doc) {
               final chat = Chat.fromDoc(doc, myUid);
               chat.messages = List<Message>.from(_messages[doc.id] ?? const []);
@@ -85,8 +93,26 @@ class ChatService extends ChangeNotifier {
             debugPrint("chats stream error: $e");
             loading = false;
             notifyListeners();
+            unawaited(_hydrateChats(myUid));
           },
         );
+  }
+
+  Future<void> _hydrateChats(String myUid) async {
+    if (_chats.isNotEmpty) return;
+    final cached = await LocalDb.instance.readAll(LocalStores.chatsFor(myUid));
+    if (cached.isEmpty || _chats.isNotEmpty) return;
+    _chats
+      ..clear()
+      ..addAll(
+        cached.map((doc) {
+          final chat = Chat.fromMap(doc.id, doc.data, myUid);
+          chat.messages = List<Message>.from(_messages[doc.id] ?? const []);
+          return chat;
+        }),
+      );
+    loading = false;
+    notifyListeners();
   }
 
   List<Chat> get chats {
@@ -107,13 +133,19 @@ class ChatService extends ChangeNotifier {
   /// Streams one chat's messages. Called by ChatScreen.initState.
   void openChat(String chatId) {
     if (_msgSubs.containsKey(chatId)) return;
+    final me = uid ?? "";
+    unawaited(_hydrateMessages(chatId, me));
     _msgSubs[chatId] = _chatsRef
         .doc(chatId)
         .collection("messages")
         .orderBy("timestamp")
         .snapshots()
         .listen((snap) {
-          final me = uid ?? "";
+          unawaited(
+            LocalDb.instance.replaceAll(LocalStores.messages(chatId), {
+              for (final m in snap.docs) m.id: m.data(),
+            }),
+          );
           final msgs = snap.docs.map((m) {
             final md = m.data();
             final ts = md["timestamp"];
@@ -129,6 +161,28 @@ class ChatService extends ChangeNotifier {
           getChatById(chatId)?.messages = msgs;
           notifyListeners();
         }, onError: (Object e) => debugPrint("messages stream error: $e"));
+  }
+
+  Future<void> _hydrateMessages(String chatId, String me) async {
+    final cached = await LocalDb.instance.readAll(
+      LocalStores.messages(chatId),
+    );
+    if (cached.isEmpty || _messages.containsKey(chatId)) return;
+    final msgs = cached.map((m) {
+      final md = m.data;
+      final ts = md["timestamp"];
+      return Message(
+        id: m.id,
+        text: (md["text"] ?? "") as String,
+        timestamp: ts is DateTime ? ts : DateTime.now(),
+        isMine: (md["senderId"] ?? "") == me,
+        isSystem: (md["type"] ?? "text") == "system",
+      );
+    }).toList()
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    _messages[chatId] = msgs;
+    getChatById(chatId)?.messages = msgs;
+    notifyListeners();
   }
 
   /// Called from ChatScreen.dispose (does not notify).
@@ -169,6 +223,98 @@ class ChatService extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ create chat
+
+  /// Called when someone taps "I've seen it" on a community post. Opens (or
+  /// reuses) a private chat between the viewer and the post author.
+  Future<String> createChatFromPost({
+    required String postId,
+    required String ownerId,
+    required String itemName,
+    required String firstMessage,
+  }) async {
+    if (ownerId.isEmpty) {
+      throw Exception("This post has no author.");
+    }
+    final user = await ensureSignedIn();
+    final me = user.uid;
+    if (me == ownerId) {
+      throw Exception("This is your own post.");
+    }
+
+    final text = firstMessage.trim().isEmpty
+        ? "Hello! I've seen your post about $itemName and I think I can help."
+        : firstMessage.trim();
+
+    final mine = await _chatsRef
+        .where("participantIds", arrayContains: me)
+        .get();
+    for (final d in mine.docs) {
+      final data = d.data();
+      if (data["postId"] == postId &&
+          data["finderId"] == me &&
+          data["status"] != "returned") {
+        final batch = _db.batch();
+        final notification = _queueMessage(batch, d.id, me, ownerId, text);
+        await batch.commit();
+        if (notification != null) {
+          unawaited(
+            PushService.instance.notify(
+              recipientUid: ownerId,
+              notificationId: notification.id,
+            ),
+          );
+        }
+        return d.id;
+      }
+    }
+
+    final chatRef = _chatsRef.doc();
+    final batch = _db.batch();
+
+    batch.set(chatRef, {
+      "participantIds": [ownerId, me],
+      "ownerId": ownerId,
+      "finderId": me,
+      "finderAnonymous": user.isAnonymous,
+      "tagId": "",
+      "postId": postId,
+      "itemName": itemName,
+      "locationText": "",
+      "scannedAt": FieldValue.serverTimestamp(),
+      "lastMessage": text,
+      "lastMessageTime": FieldValue.serverTimestamp(),
+      "unread": {ownerId: 1, me: 0},
+      "status": "open",
+      "contactShared": <String, bool>{},
+    });
+
+    batch.set(chatRef.collection("messages").doc(), {
+      "senderId": me,
+      "text": text,
+      "type": "text",
+      "timestamp": FieldValue.serverTimestamp(),
+    });
+
+    final notification = NotificationService.newDoc(ownerId);
+    batch.set(
+      notification,
+      NotificationService.payload(
+        type: "message",
+        title: "Someone saw your post — $itemName",
+        body: text,
+        chatId: chatRef.id,
+      ),
+    );
+
+    await batch.commit();
+    unawaited(
+      PushService.instance.notify(
+        recipientUid: ownerId,
+        notificationId: notification.id,
+      ),
+    );
+    return chatRef.id;
+  }
 
   /// Called by the finder flow. Reuses an unfinished chat for the same tag.
   Future<String> createChatFromFoundReport({
@@ -440,7 +586,7 @@ class ChatService extends ChangeNotifier {
       }
 
       final text = anonymous
-          ? "Return confirmed ✅ Thank you!"
+          ? "Return confirmed ✅ Thank you! Install Foundly to earn XP: ${AppLinks.download}"
           : "Return confirmed ✅ The finder earned $amount XP. Thank you!";
 
       tx.update(chatRef, {
@@ -476,9 +622,10 @@ class ChatService extends ChangeNotifier {
           type: anonymous ? "message" : "xp",
           title: anonymous ? "Return confirmed" : "+$amount XP earned",
           body: anonymous
-              ? 'The owner confirmed the return of "$item".'
-              : 'The owner confirmed your return of "$item".',
+              ? 'The owner confirmed the return of "$item". Install Foundly to earn XP next time.'
+              : 'The owner confirmed your return of "$item". Open Foundly to see your XP.',
           chatId: chatId,
+          link: AppLinks.download,
         ),
       );
     });

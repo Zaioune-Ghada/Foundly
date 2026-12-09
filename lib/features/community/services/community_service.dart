@@ -3,9 +3,11 @@ import "dart:async";
 import "package:cloud_firestore/cloud_firestore.dart";
 import "package:flutter/foundation.dart";
 
+import "../../../core/db/local_db.dart";
 import "../../../core/services/firebase_bootstrap.dart";
 import "../../../core/services/supabase_storage_service.dart";
 import "../../auth/services/auth_service.dart";
+import "../../chats/services/chat_service.dart";
 import "../../tags/models/tag_enums.dart";
 import "../../tags/services/tag_service.dart";
 import "../models/community_post.dart";
@@ -27,40 +29,69 @@ class CommunityService extends ChangeNotifier {
 
   void _startListening() {
     FirebaseBootstrap.ensure().then((_) {
+      unawaited(_hydratePosts());
       _sub?.cancel();
       _sub = _postsRef.snapshots().listen((snap) {
-        final localPhotos = <String, List<Uint8List>>{
-          for (final p in _posts) p.id: p.photos,
-        };
-        _posts
-          ..clear()
-          ..addAll(
-            snap.docs.map((doc) {
-              final d = doc.data();
-              final paths = _stringList(d["photoPaths"]);
-              return CommunityPost(
-                id: doc.id,
-                userId: (d["userId"] ?? "") as String,
-                title: (d["title"] ?? "") as String,
-                description: (d["description"] ?? "") as String,
-                category: PostCategory.fromKey(d["category"] as String?),
-                lastSeenText: d["lastSeenText"] as String?,
-                lastSeenAt: _toDate(d["lastSeenAt"]),
-                status: PostStatus.fromKey(d["status"] as String?),
-                seenCount: (d["seenCount"] as num?)?.toInt() ?? 0,
-                photos: localPhotos[doc.id] ?? const <Uint8List>[],
-                photoPaths: paths.isNotEmpty
-                    ? paths
-                    : _stringList(d["photoUrls"]),
-                tagId: d["tagId"] as String?,
-                createdAt: _toDate(d["createdAt"]) ?? DateTime.now(),
-                updatedAt: _toDate(d["updatedAt"]),
-              );
-            }),
-          );
-        notifyListeners();
+        unawaited(
+          LocalDb.instance.replaceAll(LocalStores.posts, {
+            for (final doc in snap.docs) doc.id: doc.data(),
+          }),
+        );
+        _applySnapshot(snap.docs);
+      }, onError: (Object error) {
+        debugPrint("community stream error: $error");
+        unawaited(_hydratePosts(force: true));
       });
     });
+  }
+
+  void _applySnapshot(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    final localPhotos = <String, List<Uint8List>>{
+      for (final p in _posts) p.id: p.photos,
+    };
+    _posts
+      ..clear()
+      ..addAll(
+        docs.map((doc) {
+          final post = _fromMap(doc.id, doc.data());
+          final local = localPhotos[post.id];
+          return local == null
+              ? post
+              : post.copyWith(photos: local);
+        }),
+      );
+    notifyListeners();
+  }
+
+  Future<void> _hydratePosts({bool force = false}) async {
+    if (_posts.isNotEmpty && !force) return;
+    final cached = await LocalDb.instance.readAll(LocalStores.posts);
+    if (cached.isEmpty) return;
+    if (_posts.isNotEmpty && !force) return;
+    _posts
+      ..clear()
+      ..addAll(cached.map((doc) => _fromMap(doc.id, doc.data)));
+    notifyListeners();
+  }
+
+  CommunityPost _fromMap(String id, Map<String, dynamic> d) {
+    final paths = _stringList(d["photoPaths"]);
+    return CommunityPost(
+      id: id,
+      userId: (d["userId"] ?? "") as String,
+      title: (d["title"] ?? "") as String,
+      description: (d["description"] ?? "") as String,
+      category: PostCategory.fromKey(d["category"] as String?),
+      lastSeenText: d["lastSeenText"] as String?,
+      lastSeenAt: _toDate(d["lastSeenAt"]),
+      status: PostStatus.fromKey(d["status"] as String?),
+      seenCount: (d["seenCount"] as num?)?.toInt() ?? 0,
+      photos: const <Uint8List>[],
+      photoPaths: paths.isNotEmpty ? paths : _stringList(d["photoUrls"]),
+      tagId: d["tagId"] as String?,
+      createdAt: _toDate(d["createdAt"]) ?? DateTime.now(),
+      updatedAt: _toDate(d["updatedAt"]),
+    );
   }
 
   static DateTime? _toDate(Object? v) {
@@ -294,6 +325,17 @@ class CommunityService extends ChangeNotifier {
   Future<void> markSeen(String postId) async {
     await FirebaseBootstrap.ensure();
     await _postsRef.doc(postId).update({"seenCount": FieldValue.increment(1)});
+  }
+
+  /// Opens a chat with the author of [post] ("I've seen it").
+  Future<String> startChatWithAuthor(CommunityPost post) {
+    return ChatService.instance.createChatFromPost(
+      postId: post.id,
+      ownerId: post.userId,
+      itemName: post.title,
+      firstMessage:
+          "Hi! I've seen your post \"${post.title}\". I think I can help.",
+    );
   }
 
   Future<void> markRecovered(String postId) async {
