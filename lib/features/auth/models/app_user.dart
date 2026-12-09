@@ -6,6 +6,7 @@ class AppUser {
   final String username;
   final String email;
   final int xp;
+  final String? photoPath;
   final DateTime? createdAt;
 
   const AppUser({
@@ -14,16 +15,19 @@ class AppUser {
     required this.username,
     required this.email,
     this.xp = 0,
+    this.photoPath,
     this.createdAt,
   });
 
   factory AppUser.fromMap(String id, Map<String, dynamic> data) {
+    final photo = ((data['photoPath'] ?? data['photoUrl']) as String?)?.trim();
     return AppUser(
       id: id,
       name: (data['name'] ?? '') as String,
       username: (data['username'] ?? '') as String,
       email: (data['email'] ?? '') as String,
       xp: (data['xp'] ?? 0) as int,
+      photoPath: (photo == null || photo.isEmpty) ? null : photo,
       createdAt: data['createdAt'] is Timestamp
           ? (data['createdAt'] as Timestamp).toDate()
           : null,
@@ -37,6 +41,7 @@ class AppUser {
       'username': username,
       'email': email,
       'xp': xp,
+      if (photoPath != null) 'photoPath': photoPath,
       'createdAt': createdAt != null
           ? Timestamp.fromDate(createdAt!)
           : FieldValue.serverTimestamp(),
@@ -47,6 +52,7 @@ class AppUser {
     String? name,
     String? username,
     int? xp,
+    String? photoPath,
   }) {
     return AppUser(
       id: id,
@@ -54,6 +60,7 @@ class AppUser {
       username: username ?? this.username,
       email: email,
       xp: xp ?? this.xp,
+      photoPath: photoPath ?? this.photoPath,
       createdAt: createdAt,
     );
   }

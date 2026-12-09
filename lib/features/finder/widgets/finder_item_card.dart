@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/finder_service.dart';
+import '../../../core/widgets/storage_image.dart';
 import 'finder_privacy_badge.dart';
 
 class FinderItemCard extends StatelessWidget {
@@ -36,16 +37,18 @@ class FinderItemCard extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: item.imageUrl.isNotEmpty
+                child: item.imagePath.isNotEmpty
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(20),
-                        child: Image.network(
-                          item.imageUrl,
+                        child: StorageImage(
+                          path: item.imagePath,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.pets,
-                            color: Colors.white,
+                          fallback: Icon(
+                            item.category.toLowerCase() == 'pet'
+                                ? Icons.pets
+                                : Icons.inventory_2_outlined,
                             size: 36,
+                            color: Colors.white,
                           ),
                         ),
                       )

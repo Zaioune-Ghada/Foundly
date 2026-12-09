@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "C:/Users/VECTUS/Desktop/Foundly/Foundly_Project/linux"
+  "deno.enablePaths": ["supabase/functions"],
+  "deno.unstable": false
 }

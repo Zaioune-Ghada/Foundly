@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/storage_image.dart';
 import '../models/community_post.dart';
 import '../models/post_enums.dart';
 
@@ -14,6 +15,7 @@ class CommunityPostCard extends StatefulWidget {
   final VoidCallback onSeen;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onRecover;
   final VoidCallback? onReport;
   final VoidCallback? onBlock;
 
@@ -24,6 +26,7 @@ class CommunityPostCard extends StatefulWidget {
     required this.onSeen,
     this.onEdit,
     this.onDelete,
+    this.onRecover,
     this.onReport,
     this.onBlock,
   });
@@ -141,7 +144,7 @@ class _CommunityPostCardState extends State<CommunityPostCard> {
               color: FoundlyColors.mutedText,
             ),
           ),
-          if (post.photos.isNotEmpty) ...[
+          if (post.photoCount > 0) ...[
             const SizedBox(height: 12),
             _PostPhoto(post: post),
           ],
@@ -208,7 +211,30 @@ class _CommunityPostCardState extends State<CommunityPostCard> {
             ),
           ],
           const SizedBox(height: 12),
-          if (widget.isMine)
+          if (widget.isMine) ...[
+            if (isActive && widget.onRecover != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: widget.onRecover,
+                  icon: const Icon(Icons.task_alt, size: 18),
+                  label: Text(S.t('post_mark_recovered')),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    foregroundColor: FoundlyColors.success,
+                    side: const BorderSide(color: FoundlyColors.success),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Row(
               children: [
                 Expanded(
@@ -231,8 +257,8 @@ class _CommunityPostCardState extends State<CommunityPostCard> {
                   ),
                 ),
               ],
-            )
-          else
+            ),
+          ] else
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -293,6 +319,52 @@ class _PostPhoto extends StatefulWidget {
 }
 
 class _PostPhotoState extends State<_PostPhoto> {
+  Widget _image(CommunityPost post) {
+    Widget fallback() => Container(
+      height: 150,
+      width: double.infinity,
+      color: FoundlyColors.mist,
+      child: const Icon(
+        Icons.broken_image_outlined,
+        color: FoundlyColors.mutedText,
+      ),
+    );
+
+    if (post.photoPaths.isNotEmpty) {
+      return StorageImage(
+        path: post.photoPaths.first,
+        height: 150,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        loading: Container(
+          height: 150,
+          width: double.infinity,
+          color: FoundlyColors.mist,
+          child: const Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.4),
+            ),
+          ),
+        ),
+        fallback: fallback(),
+      );
+    }
+
+    if (post.photos.isNotEmpty) {
+      return Image.memory(
+        post.photos.first,
+        height: 150,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback(),
+      );
+    }
+
+    return fallback();
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
@@ -301,36 +373,19 @@ class _PostPhotoState extends State<_PostPhoto> {
       borderRadius: BorderRadius.circular(16),
       child: Stack(
         children: [
-          Image.memory(
-            post.photos.first,
-            height: 150,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(
-              height: 150,
-              width: double.infinity,
-              color: FoundlyColors.mist,
-              child: const Icon(
-                Icons.broken_image_outlined,
-                color: FoundlyColors.mutedText,
-              ),
-            ),
-          ),
-          if (post.photos.length > 1)
+          _image(post),
+          if (post.photoCount > 1)
             PositionedDirectional(
               end: 10,
               bottom: 10,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '+${post.photos.length - 1}',
+                  '+${post.photoCount - 1}',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,

@@ -7,6 +7,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/photo_picker.dart';
+import '../../../core/widgets/storage_image.dart';
 import '../../auth/services/auth_service.dart';
 import '../../tags/models/tag.dart';
 import '../../tags/models/tag_enums.dart';
@@ -37,8 +38,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   late PostCategory _category =
       widget.initialPost?.category ?? PostCategory.keys;
-  late List<Uint8List> _photos = List<Uint8List>.from(
-    widget.initialPost?.photos ?? const <Uint8List>[],
+
+  /// New pictures picked in this session (uploaded on save).
+  List<Uint8List> _photos = <Uint8List>[];
+
+  /// Pictures already stored in Supabase Storage. Removing one here deletes
+  /// it when the post is saved.
+  late final List<String> _existingPhotoPaths = List<String>.from(
+    widget.initialPost?.photoPaths ?? const <String>[],
   );
 
   String? _tagId;
@@ -94,6 +101,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           lastSeenText: _lastSeenController.text,
           lastSeenAt: widget.initialPost!.lastSeenAt ?? DateTime.now(),
           photos: _photos,
+          keepPhotoPaths: _existingPhotoPaths,
           tagId: _tagId,
         );
       } else {
@@ -175,13 +183,29 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          PhotoPicker(
-            images: _photos,
-            maxImages: 3,
-            title: S.t('post_add_photos'),
-            subtitle: S.t('post_add_photos_sub'),
-            onChanged: (images) => setState(() => _photos = images),
-          ),
+          if (_existingPhotoPaths.isNotEmpty) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (var i = 0; i < _existingPhotoPaths.length; i++)
+                  _ExistingPhoto(
+                    url: _existingPhotoPaths[i],
+                    onRemove: () =>
+                        setState(() => _existingPhotoPaths.removeAt(i)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (_existingPhotoPaths.length < 3)
+            PhotoPicker(
+              images: _photos,
+              maxImages: 3 - _existingPhotoPaths.length,
+              title: S.t('post_add_photos'),
+              subtitle: S.t('post_add_photos_sub'),
+              onChanged: (images) => setState(() => _photos = images),
+            ),
           const SizedBox(height: 18),
           _label(S.t('post_field_title')),
           const SizedBox(height: 6),
@@ -197,9 +221,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             controller: _descriptionController,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              hintText: S.t('post_description_hint'),
-            ),
+            decoration: InputDecoration(hintText: S.t('post_description_hint')),
           ),
           const SizedBox(height: 16),
           _label(S.t('post_my_tags')),
@@ -261,9 +283,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           _label(S.t('post_last_seen')),
           const SizedBox(height: 8),
           _MapPreview(
-            onUseLocation: () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(S.t('common_coming_soon'))),
-            ),
+            onUseLocation: () => ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(S.t('common_coming_soon')))),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -324,14 +346,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Widget _label(String text) => Text(
-        text,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.6,
-          color: FoundlyColors.midnight,
-        ),
-      );
+    text,
+    style: const TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.6,
+      color: FoundlyColors.midnight,
+    ),
+  );
 }
 
 class _CategoryChip extends StatefulWidget {
@@ -634,6 +656,58 @@ class _MapPreviewState extends State<_MapPreview> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
                 ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExistingPhoto extends StatelessWidget {
+  final String url;
+  final VoidCallback onRemove;
+
+  const _ExistingPhoto({required this.url, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: StorageImage(
+                path: url,
+                fit: BoxFit.cover,
+                fallback: Container(
+                  color: FoundlyColors.mist,
+                  child: const Icon(
+                    Icons.broken_image_outlined,
+                    color: FoundlyColors.mutedText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: 4,
+            end: 4,
+            child: InkWell(
+              onTap: onRemove,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.close, size: 14, color: Colors.white),
               ),
             ),
           ),

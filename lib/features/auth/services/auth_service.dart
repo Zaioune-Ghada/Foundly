@@ -5,6 +5,7 @@ import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/foundation.dart";
 
 import "../../../core/services/firebase_bootstrap.dart";
+import "../../../core/services/push_service.dart";
 import "../models/app_user.dart";
 
 class AuthService extends ChangeNotifier {
@@ -90,6 +91,7 @@ class AuthService extends ChangeNotifier {
     }
     notifyListeners();
     _listenToUser(docRef);
+    unawaited(PushService.instance.registerForUser(firebaseUser.uid));
   }
 
   Future register({
@@ -127,6 +129,7 @@ class AuthService extends ChangeNotifier {
     _currentUser = user;
     notifyListeners();
     _listenToUser(_userDoc(uid));
+    unawaited(PushService.instance.registerForUser(uid));
     return user;
   }
 
@@ -157,6 +160,7 @@ class AuthService extends ChangeNotifier {
 
   Future signOut() async {
     await FirebaseBootstrap.ensure();
+    await PushService.instance.handleSignOut(_currentUser?.id);
     _userSub?.cancel();
     _userSub = null;
     await _auth.signOut();

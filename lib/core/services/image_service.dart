@@ -9,8 +9,8 @@ import '../theme/app_colors.dart';
 /// Picks images from the camera or the gallery.
 ///
 /// Images are returned as raw bytes so the same code works on mobile, desktop
-/// and web. When Firebase Storage lands, these bytes are what gets uploaded and
-/// the tag/post will store the download URL instead.
+/// and web. The bytes are uploaded to Supabase Storage by
+/// `SupabaseStorageService`; only the storage path is kept in Firestore.
 class ImageService {
   ImageService._();
 

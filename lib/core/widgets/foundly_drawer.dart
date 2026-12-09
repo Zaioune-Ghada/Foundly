@@ -9,6 +9,7 @@ import '../../features/auth/services/auth_service.dart';
 import '../../features/chats/screens/chats_screen.dart';
 import '../../features/chats/services/chat_service.dart';
 import 'foundly_bottom_nav.dart';
+import 'user_avatar.dart';
 
 class FoundlyDrawer extends StatelessWidget {
   final AppUser user;
@@ -42,14 +43,7 @@ class FoundlyDrawer extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    radius: 22,
-                    backgroundColor: FoundlyColors.mist,
-                    child: Icon(
-                      Icons.person_outline,
-                      color: FoundlyColors.electric,
-                    ),
-                  ),
+                  UserAvatar(path: user.photoPath, radius: 22),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

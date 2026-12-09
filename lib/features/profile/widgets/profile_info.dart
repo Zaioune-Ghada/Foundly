@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/models/app_user.dart';
+import '../../../core/widgets/user_avatar.dart';
 
 class ProfileInfo extends StatelessWidget {
   final AppUser user;
@@ -26,7 +28,11 @@ class ProfileInfo extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [FoundlyColors.midnight, FoundlyColors.royal, FoundlyColors.electric],
+              colors: [
+                FoundlyColors.midnight,
+                FoundlyColors.royal,
+                FoundlyColors.electric,
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -37,10 +43,10 @@ class ProfileInfo extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const CircleAvatar(
+                  UserAvatar(
+                    path: user.photoPath,
                     radius: 26,
                     backgroundColor: Colors.white,
-                    child: Icon(Icons.person_outline, color: FoundlyColors.electric, size: 28),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -107,7 +113,10 @@ class ProfileInfo extends StatelessWidget {
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(999),
@@ -115,7 +124,11 @@ class ProfileInfo extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.star_border, size: 14, color: FoundlyColors.electric),
+                        const Icon(
+                          Icons.star_border,
+                          size: 14,
+                          color: FoundlyColors.electric,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           S.t('new_helper'),
@@ -136,11 +149,26 @@ class ProfileInfo extends StatelessWidget {
         const SizedBox(height: 14),
         Row(
           children: [
-            _statCard(Icons.local_offer_outlined, FoundlyColors.electric, '$tagsCount', S.t('tags')),
+            _statCard(
+              Icons.local_offer_outlined,
+              FoundlyColors.electric,
+              '$tagsCount',
+              S.t('tags'),
+            ),
             const SizedBox(width: 10),
-            _statCard(Icons.check, FoundlyColors.success, '$returnsCount', S.t('returns')),
+            _statCard(
+              Icons.check,
+              FoundlyColors.success,
+              '$returnsCount',
+              S.t('returns'),
+            ),
             const SizedBox(width: 10),
-            _statCard(Icons.inventory_2_outlined, FoundlyColors.warning, '$ordersCount', S.t('orders')),
+            _statCard(
+              Icons.inventory_2_outlined,
+              FoundlyColors.warning,
+              '$ordersCount',
+              S.t('orders'),
+            ),
           ],
         ),
       ],
