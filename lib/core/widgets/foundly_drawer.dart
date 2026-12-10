@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_strings.dart';
-import '../services/locale_service.dart';
+import '../l10n/language_cubit.dart';
 import '../theme/app_colors.dart';
 import '../../features/auth/models/app_user.dart';
 import '../../features/auth/services/auth_service.dart';
@@ -27,9 +27,9 @@ class FoundlyDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final langLabel = LocaleService.instance.locale.languageCode == 'ar'
+    final langLabel = LanguageCubit.instance.state.code == 'ar'
         ? 'العربية'
-        : LocaleService.instance.locale.languageCode == 'fr'
+        : LanguageCubit.instance.state.code == 'fr'
         ? 'Français'
         : 'English';
 

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/l10n/app_localizations.dart';
+import 'core/l10n/app_strings.dart';
+import 'core/l10n/language_cubit.dart';
 import 'core/routes/app_routes.dart';
-import 'core/services/locale_service.dart';
 import 'core/services/push_service.dart';
 import 'core/theme/app_theme.dart';
 
@@ -11,23 +14,33 @@ class FoundlyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: LocaleService.instance,
-      builder: (context, _) {
-        final locale = LocaleService.instance.locale;
+    return BlocBuilder<LanguageCubit, LanguageState>(
+      bloc: LanguageCubit.instance,
+      builder: (context, state) {
+        final locale = state.locale;
         return MaterialApp.router(
           title: 'Foundly',
           debugShowCheckedModeBanner: false,
           scaffoldMessengerKey: PushService.instance.messengerKey,
           locale: locale,
-          supportedLocales: const [Locale('en'), Locale('fr'), Locale('ar')],
+          supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: const [
+            AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
           theme: foundlyTheme(locale),
           routerConfig: AppRoutes.router,
+          builder: (context, child) {
+            S.bind(AppLocalizations.of(context));
+            return KeyedSubtree(
+              key: ValueKey(
+                'locale-${Localizations.localeOf(context).languageCode}',
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
         );
       },
     );

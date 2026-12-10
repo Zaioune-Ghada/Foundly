@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/models/app_user.dart';
 import '../../features/auth/services/auth_service.dart';
 import '../l10n/app_strings.dart';
-import '../services/locale_service.dart';
+import '../l10n/language_cubit.dart';
 import '../theme/app_colors.dart';
 
 /// Shared 5-tab navigation, extracted from the profile screen so every tab can
@@ -129,7 +129,7 @@ class _FoundlyDrawerState extends State<FoundlyDrawer> {
   @override
   Widget build(BuildContext context) {
     final current = widget.user ?? AuthService.instance.currentUser;
-    final langLabel = switch (LocaleService.instance.locale.languageCode) {
+    final langLabel = switch (LanguageCubit.instance.state.code) {
       'ar' => 'العربية',
       'fr' => 'Français',
       _ => 'English',

@@ -118,8 +118,8 @@ class _AuthFormState extends State<AuthForm> {
             TextFormField(
               controller: _nameCtrl,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                hintText: 'Maria Ines Raheb',
+              decoration: InputDecoration(
+                hintText: S.t('full_name'),
                 prefixIcon: Icon(Icons.person_outline, size: 20, color: FoundlyColors.mutedText),
               ),
               validator: (v) => Validators.requiredField(v, S.t('full_name')),
@@ -130,7 +130,7 @@ class _AuthFormState extends State<AuthForm> {
               controller: _usernameCtrl,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                hintText: 'maria.r',
+                hintText: S.t('username'),
                 prefixIcon: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Text(
@@ -157,7 +157,7 @@ class _AuthFormState extends State<AuthForm> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
-              hintText: 'maria@ensia.edu.dz',
+              hintText: S.t('email'),
               prefixIcon: Icon(
                 widget.isRegister ? Icons.alternate_email : Icons.person_outline,
                 size: 20,

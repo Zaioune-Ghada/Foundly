@@ -151,6 +151,7 @@ class LocalStores {
   static const posts = 'posts';
   static const chats = 'chats';
   static const notifications = 'notifications';
+  static const settings = 'settings';
 
   static String tagsFor(String ownerId) => '${tags}_$ownerId';
   static String chatsFor(String uid) => '${chats}_$uid';

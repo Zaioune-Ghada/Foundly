@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/services/locale_service.dart';
+import '../../../core/l10n/language_cubit.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/app_button.dart';
 import '../services/auth_service.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -20,7 +20,7 @@ class _SplashScreenState extends State<SplashScreen> {
     Future.delayed(const Duration(milliseconds: 1800), () {
       if (!mounted) return;
       final isLoggedIn = AuthService.instance.currentUserId != null;
-      context.go(isLoggedIn ? '/community' : '/language');
+      context.go(isLoggedIn ? '/community' : '/login');
     });
   }
 
@@ -45,14 +45,19 @@ class _SplashScreenState extends State<SplashScreen> {
             child: Column(
               children: [
                 const Spacer(),
-                Image.asset(
-                  'assets/images/logo.png',
-                  width: 230,
-                  fit: BoxFit.contain,
+                Align(
+                  alignment: Alignment.center,
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    width: 230,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.center,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Text(
                   S.t('tagline'),
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -84,12 +89,22 @@ class _SplashScreenState extends State<SplashScreen> {
 class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
+  void _back(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.go(
+      AuthService.instance.currentUserId != null ? '/community' : '/login',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: LocaleService.instance,
-      builder: (context, _) {
-        final currentCode = LocaleService.instance.locale.languageCode;
+    return BlocBuilder<LanguageCubit, LanguageState>(
+      bloc: LanguageCubit.instance,
+      builder: (context, state) {
+        final currentCode = state.code;
         return Scaffold(
           backgroundColor: FoundlyColors.ice,
           body: SafeArea(
@@ -99,17 +114,40 @@ class LanguageScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 12),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: FoundlyColors.mist,
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () => _back(context),
                         borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: FoundlyColors.mist,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: FoundlyColors.midnight,
+                            size: 22,
+                          ),
+                        ),
                       ),
-                      child: const Icon(Icons.language, color: FoundlyColors.electric, size: 22),
-                    ),
+                      const Spacer(),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: FoundlyColors.mist,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.language,
+                          color: FoundlyColors.electric,
+                          size: 22,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -132,37 +170,27 @@ class LanguageScreen extends StatelessWidget {
                   _LanguageOptionCard(
                     badge: 'ع',
                     title: 'العربية',
-                    subtitle: 'Arabic · RTL layout',
+                    subtitle: S.t('lang_ar_sub'),
                     selected: currentCode == 'ar',
-                    onTap: () => LocaleService.instance.setLocale('ar'),
+                    onTap: () => LanguageCubit.instance.select('ar'),
                   ),
                   const SizedBox(height: 12),
                   _LanguageOptionCard(
                     badge: 'FR',
                     title: 'Français',
-                    subtitle: 'French · LTR',
+                    subtitle: S.t('lang_fr_sub'),
                     selected: currentCode == 'fr',
-                    onTap: () => LocaleService.instance.setLocale('fr'),
+                    onTap: () => LanguageCubit.instance.select('fr'),
                   ),
                   const SizedBox(height: 12),
                   _LanguageOptionCard(
                     badge: 'EN',
                     title: 'English',
-                    subtitle: 'English · LTR',
+                    subtitle: S.t('lang_en_sub'),
                     selected: currentCode == 'en',
-                    onTap: () => LocaleService.instance.setLocale('en'),
+                    onTap: () => LanguageCubit.instance.select('en'),
                   ),
                   const Spacer(),
-                  AppButton(
-                    label: '${S.t('continue')}  >',
-                    onPressed: () {
-                      if (AuthService.instance.currentUserId != null) {
-                        context.go('/community');
-                      } else {
-                        context.go('/login');
-                      }
-                    },
-                  ),
                   const SizedBox(height: 8),
                 ],
               ),
