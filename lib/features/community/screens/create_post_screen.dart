@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/photo_picker.dart';
@@ -116,6 +117,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           tagId: _tagId,
         );
       }
+
+      AnalyticsService.instance.log(
+        _isEditing ? 'post_updated' : 'post_created',
+        {'category': _category.name, 'tagged': _tagId != null},
+      );
 
       // A report linked to a tag keeps the tag status in sync automatically.
       if (_tagId != null) {

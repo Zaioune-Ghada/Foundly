@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../cubit/scan_cubit.dart';
 import '../services/tag_service.dart';
@@ -88,7 +89,20 @@ class _ScanToLinkScreenState extends State<ScanToLinkScreen>
       // Already stopped.
     }
 
+    final mode = _cubit.state.mode == ScanMode.findTag ? 'finder' : 'owner';
     final result = await _cubit.resolve(raw);
+    AnalyticsService.instance.log(
+      result.isInvalid ? 'tag_scan_failed' : 'tag_scanned',
+      {
+        'mode': mode,
+        'outcome': switch (result.outcome) {
+          ScanOutcome.openTag => 'open_tag',
+          ScanOutcome.createTag => 'create_tag',
+          ScanOutcome.finderPortal => 'finder_portal',
+          ScanOutcome.invalid => 'invalid',
+        },
+      },
+    );
     if (!mounted) return;
 
     if (result.isInvalid) {

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/foundly_bottom_nav.dart';
 import '../../../core/widgets/foundly_drawer.dart';
@@ -217,6 +218,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     onSeen: () async {
                       final messenger = ScaffoldMessenger.of(context);
                       await _cubit.markSeen(post.id);
+                      AnalyticsService.instance.log('post_seen');
                       try {
                         final chatId = await _cubit.startChat(post);
                         if (!context.mounted) return;

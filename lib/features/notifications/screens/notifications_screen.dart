@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../chats/screens/chat_screen.dart';
 import '../cubit/notifications_cubit.dart';
@@ -196,6 +197,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 }
 
 void _open(BuildContext context, AppNotification n) {
+  AnalyticsService.instance.log('notification_opened', {'type': n.type});
   if (!n.read) NotificationService.instance.markRead(n.id);
   if (n.chatId.isNotEmpty) {
     Navigator.push(
@@ -357,10 +359,13 @@ class _NotifTile extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: () => launchUrl(
-                      Uri.parse(n.link),
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: () {
+                      AnalyticsService.instance.log('xp_claim_tapped');
+                      launchUrl(
+                        Uri.parse(n.link),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    },
                     icon: const Icon(Icons.bolt, size: 17),
                     label: Text(S.t('notif_claim_xp')),
                     style: OutlinedButton.styleFrom(

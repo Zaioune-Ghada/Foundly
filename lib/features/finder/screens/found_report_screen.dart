@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/services/analytics_service.dart';
 import '../models/found_report.dart';
 import '../services/finder_service.dart';
 import 'finder_chat_screen.dart';
@@ -39,6 +40,7 @@ class _FoundReportScreenState extends State<FoundReportScreen> {
 
     try {
       await service.submitFoundReport(report);
+      AnalyticsService.instance.log('finder_report_sent');
 
       final chatId = await service.openChat(
         item: widget.item,

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'dart:typed_data';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/photo_picker.dart';
@@ -75,6 +76,9 @@ class _CreateTagScreenState extends State<CreateTagScreen> {
       );
 
       if (!mounted) return;
+      AnalyticsService.instance.log('tag_created', {
+        'category': _category.name,
+      });
       messenger.showSnackBar(SnackBar(content: Text(S.t('tag_created'))));
       router.pop();
     } on StateError {

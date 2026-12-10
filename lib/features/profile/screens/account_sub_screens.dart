@@ -245,6 +245,35 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
             ),
           ),
           Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: FoundlyColors.mist,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.insights_outlined,
+                  color: FoundlyColors.electric,
+                  size: 20,
+                ),
+              ),
+              title: Text(
+                S.t('usage_analytics'),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                S.t('usage_analytics_sub'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+          Card(
             child: ListTile(
               leading: Container(
                 width: 38,

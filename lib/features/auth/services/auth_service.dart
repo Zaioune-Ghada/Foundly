@@ -4,6 +4,7 @@ import "package:cloud_firestore/cloud_firestore.dart";
 import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/foundation.dart";
 
+import "../../../core/services/analytics_service.dart";
 import "../../../core/services/firebase_bootstrap.dart";
 import "../../../core/services/push_service.dart";
 import "../models/app_user.dart";
@@ -91,6 +92,7 @@ class AuthService extends ChangeNotifier {
     }
     notifyListeners();
     _listenToUser(docRef);
+    AnalyticsService.instance.setUser(firebaseUser.uid);
     unawaited(PushService.instance.registerForUser(firebaseUser.uid));
   }
 
@@ -129,6 +131,8 @@ class AuthService extends ChangeNotifier {
     _currentUser = user;
     notifyListeners();
     _listenToUser(_userDoc(uid));
+    AnalyticsService.instance.setUser(uid);
+    AnalyticsService.instance.log("sign_up", {"method": "email"});
     unawaited(PushService.instance.registerForUser(uid));
     return user;
   }
@@ -141,6 +145,7 @@ class AuthService extends ChangeNotifier {
     );
     if (credential.user != null) {
       await _loadOrCreateUserDoc(credential.user!);
+      AnalyticsService.instance.log("login", {"method": "email"});
     }
   }
 
@@ -161,6 +166,8 @@ class AuthService extends ChangeNotifier {
   Future signOut() async {
     await FirebaseBootstrap.ensure();
     await PushService.instance.handleSignOut(_currentUser?.id);
+    AnalyticsService.instance.log("logout");
+    AnalyticsService.instance.setUser(null);
     _userSub?.cancel();
     _userSub = null;
     await _auth.signOut();

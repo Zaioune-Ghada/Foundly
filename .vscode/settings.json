@@ -1,4 +1,6 @@
 {
   "deno.enablePaths": ["supabase/functions"],
-  "deno.unstable": false
+  "deno.unstable": false,
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "cmake.sourceDirectory": "C:/Users/VECTUS/Desktop/mobile/Foundly/linux"
 }

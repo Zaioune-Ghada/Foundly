@@ -8,6 +8,7 @@ import 'app.dart';
 import 'core/config/supabase_config.dart';
 import 'core/platform/url_strategy.dart';
 import 'core/routes/app_routes.dart';
+import 'core/services/analytics_service.dart';
 import 'core/services/firebase_bootstrap.dart';
 import 'core/services/push_service.dart';
 
@@ -16,6 +17,9 @@ Future<void> main() async {
   configureUrlStrategy();
 
   await FirebaseBootstrap.ensure();
+
+  unawaited(AnalyticsService.instance.initialize());
+  AnalyticsService.instance.trackRoutes(AppRoutes.router);
 
   // Initialize Supabase and forward the Firebase ID token for Storage
   // authentication. Media is optional: if Supabase is unreachable the app must

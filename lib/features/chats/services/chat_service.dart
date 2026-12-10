@@ -6,6 +6,7 @@ import "package:flutter/foundation.dart";
 
 import "../../../core/config/app_links.dart";
 import "../../../core/db/local_db.dart";
+import "../../../core/services/analytics_service.dart";
 import "../../../core/services/firebase_bootstrap.dart";
 import "../../../core/services/push_service.dart";
 import "../../notifications/services/notification_service.dart";
@@ -469,6 +470,7 @@ class ChatService extends ChangeNotifier {
     final batch = _db.batch();
     final notification = _queueMessage(batch, chatId, me, chat.otherUid, clean);
     await batch.commit();
+    AnalyticsService.instance.log("message_sent");
     if (notification != null) {
       unawaited(
         PushService.instance.notify(
@@ -630,6 +632,7 @@ class ChatService extends ChangeNotifier {
       );
     });
 
+    AnalyticsService.instance.log("return_confirmed");
     final recipient = notificationRecipient;
     final notification = notificationRef;
     if (recipient != null && notification != null) {

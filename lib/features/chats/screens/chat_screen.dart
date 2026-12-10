@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../models/chat.dart';
 import '../services/chat_service.dart';
@@ -30,6 +31,8 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('chat');
+    AnalyticsService.instance.log('chat_opened');
     _service.openChat(widget.chatId);
     _service.markAsRead(widget.chatId);
     Future.delayed(const Duration(seconds: 5), () {

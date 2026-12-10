@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/services/analytics_service.dart';
 import '../services/finder_service.dart';
 import '../widgets/finder_item_card.dart';
 import 'found_report_screen.dart';
@@ -52,6 +53,10 @@ class _FinderItemScreenState
           _error = 'This tag could not be found.';
         }
       });
+
+      AnalyticsService.instance.log('finder_portal_opened', {
+        'found': item != null,
+      });
     } catch (_) {
       if (!mounted) return;
 
@@ -77,6 +82,7 @@ class _FinderItemScreenState
 
   void _openChat() {
     if (_item == null) return;
+    AnalyticsService.instance.log('finder_contact_started');
 
     Navigator.push(
       context,
