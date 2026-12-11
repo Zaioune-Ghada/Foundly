@@ -4,8 +4,9 @@ import 'message.dart';
 
 /// Firestore: chats/{chatId}
 /// participantIds, ownerId, finderId, finderAnonymous, tagId, itemName,
-/// locationText, scannedAt, lastMessage, lastMessageTime, unread{uid:n},
-/// status (open | return_requested | returned), contactShared{uid:bool}
+/// locationText, locationPoint, scannedAt, lastMessage, lastMessageTime,
+/// unread{uid:n}, status (open | return_requested | returned),
+/// contactShared{uid:bool}
 class Chat {
   final String id;
   final String myUid;
@@ -25,6 +26,8 @@ class Chat {
   final bool finderAnonymous;
   final String tagId;
   final String locationText;
+  final double? latitude;
+  final double? longitude;
   final DateTime? scannedAt;
   final String status;
   final Map<String, bool> contactShared;
@@ -46,6 +49,8 @@ class Chat {
     this.finderAnonymous = false,
     this.tagId = '',
     this.locationText = '',
+    this.latitude,
+    this.longitude,
     this.scannedAt,
     this.status = 'open',
     this.contactShared = const {},
@@ -92,6 +97,13 @@ class Chat {
     final lastTs = d['lastMessageTime'];
     final scanTs = d['scannedAt'];
     final locationText = (d['locationText'] ?? '') as String;
+    final point = d['locationPoint'];
+    var latitude = (d['latitude'] as num?)?.toDouble();
+    var longitude = (d['longitude'] as num?)?.toDouble();
+    if (point is GeoPoint) {
+      latitude = point.latitude;
+      longitude = point.longitude;
+    }
 
     return Chat(
       id: id,
@@ -109,13 +121,16 @@ class Chat {
       unreadCount: unread,
       isUnread: unread > 0,
       hasLocation: modern
-          ? locationText.isNotEmpty
+          ? locationText.isNotEmpty ||
+                (latitude != null && longitude != null)
           : ((d['hasLocation'] ?? false) as bool),
       ownerId: ownerId,
       finderId: finderId,
       finderAnonymous: d['finderAnonymous'] == true,
       tagId: (d['tagId'] ?? '') as String,
       locationText: locationText,
+      latitude: latitude,
+      longitude: longitude,
       scannedAt: scanTs is Timestamp
           ? scanTs.toDate()
           : scanTs is DateTime
@@ -127,6 +142,7 @@ class Chat {
   }
 
   String get otherUid => role == 'Owner' ? finderId : ownerId;
+  bool get hasMapLocation => latitude != null && longitude != null;
   bool get returnRequested => status == 'return_requested';
   bool get returned => status == 'returned';
   bool get iSharedContact => contactShared[myUid] == true;

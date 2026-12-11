@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/analytics_service.dart';
+import '../../../core/services/location_service.dart';
+import '../../../core/widgets/foundly_map.dart';
 import '../models/found_report.dart';
 import '../services/finder_service.dart';
 import 'finder_chat_screen.dart';
@@ -22,8 +25,26 @@ class _FoundReportScreenState extends State<FoundReportScreen> {
   final _messageController = TextEditingController();
 
   bool _submitting = false;
+  bool _locating = false;
+  FoundlyLocation? _pinned;
 
   static const blue = Color(0xFF2F6BFF);
+
+  Future<void> _useMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final location = await LocationService.instance.current();
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (location != null) _pinned = location;
+    });
+    if (location == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.t('scan_location_error'))),
+      );
+    }
+  }
 
   Future<void> _submit() async {
     setState(() => _submitting = true);
@@ -33,6 +54,9 @@ class _FoundReportScreenState extends State<FoundReportScreen> {
       location: _locationController.text.trim().isEmpty
           ? null
           : _locationController.text.trim(),
+      latitude: _pinned?.latitude,
+      longitude: _pinned?.longitude,
+      accuracy: _pinned?.accuracy,
       message: _messageController.text.trim(),
     );
 
@@ -46,6 +70,8 @@ class _FoundReportScreenState extends State<FoundReportScreen> {
         item: widget.item,
         firstMessage: report.message,
         location: report.location,
+        latitude: report.latitude,
+        longitude: report.longitude,
       );
 
       if (!mounted) return;
@@ -145,6 +171,54 @@ class _FoundReportScreenState extends State<FoundReportScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _locating ? null : _useMyLocation,
+                  icon: _locating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location, size: 18),
+                  label: Text(S.t('scan_location_share')),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: blue,
+                    minimumSize: const Size.fromHeight(46),
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                if (_pinned != null) ...[
+                  const SizedBox(height: 10),
+                  FoundlyMap(
+                    latitude: _pinned!.latitude,
+                    longitude: _pinned!.longitude,
+                    height: 140,
+                    zoom: 16,
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          S.t('scan_location_saved'),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _pinned = null),
+                        child: Text(S.t('common_delete')),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 20),
                 const Text(
                   'Message the owner (optional)',

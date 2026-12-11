@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/storage_image.dart';
 import '../models/message.dart';
 
 class MessageBubble extends StatelessWidget {
@@ -62,14 +63,27 @@ class MessageBubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(
-              message.text,
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.4,
-                color: mine ? Colors.white : navy,
+            if (message.isImage) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: StorageImage(
+                  path: message.photoPath,
+                  width: 220,
+                  height: 220,
+                  fit: BoxFit.cover,
+                ),
               ),
-            ),
+              if (message.text.isNotEmpty) const SizedBox(height: 8),
+            ],
+            if (message.text.isNotEmpty)
+              Text(
+                message.text,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: mine ? Colors.white : navy,
+                ),
+              ),
             const SizedBox(height: 4),
             Text(
               _formatTime(message.timestamp),

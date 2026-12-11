@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/foundly_map.dart';
 import '../../../core/widgets/storage_image.dart';
 import '../models/community_post.dart';
 import '../models/post_enums.dart';
@@ -208,6 +210,81 @@ class _CommunityPostCardState extends State<CommunityPostCard> {
                   ),
                 ],
               ),
+            ),
+          ],
+          if (post.hasCoordinates) ...[
+            const SizedBox(height: 12),
+            Stack(
+              children: [
+                FoundlyMap(
+                  latitude: post.latitude!,
+                  longitude: post.longitude!,
+                  height: 150,
+                  zoom: post.locationApproximate ? 14 : 16,
+                  radiusMeters: post.locationApproximate ? 300 : null,
+                ),
+                PositionedDirectional(
+                  start: 10,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          size: 12,
+                          color: FoundlyColors.danger,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          S.t('community_last_seen'),
+                          style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            color: FoundlyColors.midnight,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  end: 8,
+                  bottom: 8,
+                  child: TextButton.icon(
+                    onPressed: () => LocationService.instance.openDirections(
+                      post.latitude!,
+                      post.longitude!,
+                    ),
+                    icon: const Icon(Icons.directions_outlined, size: 14),
+                    label: Text(
+                      S.t('chat_directions'),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: FoundlyColors.electric,
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: 12),

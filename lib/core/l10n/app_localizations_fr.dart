@@ -635,4 +635,125 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get post_published => 'Signalement publié';
+
+  @override
+  String get post_map_empty => 'Placez le dernier lieu vu sur la carte';
+
+  @override
+  String get post_map_tap_hint => 'Touchez la carte pour déplacer le point';
+
+  @override
+  String get post_approximate => 'Zone approximative';
+
+  @override
+  String get post_approximate_sub => 'Affiche aussi un cercle autour du point';
+
+  @override
+  String get scan_location_title => 'Partager le lieu de découverte ?';
+
+  @override
+  String get scan_location_sub =>
+      'Facultatif. Le propriétaire voit un point sur la carte, jamais votre nom.';
+
+  @override
+  String get scan_location_share => 'Partager ma position';
+
+  @override
+  String get scan_location_later => 'Plus tard';
+
+  @override
+  String get scan_location_saved => 'Position partagée avec le propriétaire.';
+
+  @override
+  String get scan_location_error =>
+      'Position indisponible. Vous pouvez continuer.';
+
+  @override
+  String get chat_directions => 'Itinéraire';
+
+  @override
+  String get chat_location_shared => 'Position partagée';
+
+  @override
+  String get chat_location_title => 'Partager une position ?';
+
+  @override
+  String get chat_location_body =>
+      'Seule l’autre personne de cette conversation privée peut voir le point.';
+
+  @override
+  String get chat_location_attach => 'Partager la position';
+
+  @override
+  String get tag_scan_history => 'HISTORIQUE DES SCANS';
+
+  @override
+  String get tag_scan_history_empty =>
+      'Aucun scan. Chaque ouverture du QR apparaîtra ici.';
+
+  @override
+  String get tag_scan_location_shared => 'Position partagée';
+
+  @override
+  String get tag_scan_location_notifications =>
+      'Consultez les notifications pour la position exacte';
+
+  @override
+  String get tag_scan_no_location => 'Aucune position partagée';
+
+  @override
+  String get tag_scan_view_map => 'Voir la carte';
+
+  @override
+  String get tag_scan_anonymous => 'Trouveur anonyme';
+
+  @override
+  String get tag_scan_details => 'Détails du scan';
+
+  @override
+  String get tag_scan_time => 'Heure';
+
+  @override
+  String get tag_scan_device => 'Appareil';
+
+  @override
+  String get tag_scan_browser => 'Navigateur';
+
+  @override
+  String get tag_scan_os => 'Système';
+
+  @override
+  String get tag_scan_screen => 'Écran';
+
+  @override
+  String get tag_scan_language => 'Langue';
+
+  @override
+  String get tag_scan_timezone => 'Fuseau horaire';
+
+  @override
+  String get tag_scan_anonymous_id => 'ID anonyme';
+
+  @override
+  String get tag_scan_unknown => 'Inconnu';
+
+  @override
+  String get tag_scan_identity_note =>
+      'Le nom et l’e-mail restent masqués jusqu’à ce que le trouveur crée un compte Foundly.';
+
+  @override
+  String get tag_scan_ip_note =>
+      'L’adresse IP n’est pas disponible dans l’application.';
+
+  @override
+  String get chat_attach_photo => 'Photo';
+
+  @override
+  String get chat_attach_location => 'Position';
+
+  @override
+  String get chat_photo_sent => 'Photo envoyée';
+
+  @override
+  String get common_close => 'Fermer';
 }

@@ -2,11 +2,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/analytics_service.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/foundly_map.dart';
 import '../../../core/widgets/photo_picker.dart';
 import '../../../core/widgets/storage_image.dart';
 import '../../auth/services/auth_service.dart';
@@ -51,6 +54,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   String? _tagId;
   TagStatus _tagStatus = TagStatus.lost;
+  double? _latitude;
+  double? _longitude;
+  bool _locationApproximate = false;
+  bool _locating = false;
   bool _saving = false;
   String? _error;
 
@@ -59,6 +66,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   @override
   void initState() {
     super.initState();
+    _latitude = widget.initialPost?.latitude;
+    _longitude = widget.initialPost?.longitude;
+    _locationApproximate =
+        widget.initialPost?.locationApproximate ?? false;
     final linkedId = widget.initialPost?.tagId;
     if (linkedId != null) {
       _tagId = linkedId;
@@ -75,6 +86,25 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     _descriptionController.dispose();
     _lastSeenController.dispose();
     super.dispose();
+  }
+
+  Future<void> _useMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final location = await LocationService.instance.current();
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (location != null) {
+        _latitude = location.latitude;
+        _longitude = location.longitude;
+      }
+    });
+    if (location == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.t('scan_location_error'))),
+      );
+    }
   }
 
   Future<void> _submit() async {
@@ -101,6 +131,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           category: _category,
           lastSeenText: _lastSeenController.text,
           lastSeenAt: widget.initialPost!.lastSeenAt ?? DateTime.now(),
+          latitude: _latitude,
+          longitude: _longitude,
+          locationApproximate: _locationApproximate,
           photos: _photos,
           keepPhotoPaths: _existingPhotoPaths,
           tagId: _tagId,
@@ -113,6 +146,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           category: _category,
           lastSeenText: _lastSeenController.text,
           lastSeenAt: DateTime.now(),
+          latitude: _latitude,
+          longitude: _longitude,
+          locationApproximate: _locationApproximate,
           photos: _photos,
           tagId: _tagId,
         );
@@ -289,9 +325,22 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           _label(S.t('post_last_seen')),
           const SizedBox(height: 8),
           _MapPreview(
-            onUseLocation: () => ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(S.t('common_coming_soon')))),
+            latitude: _latitude,
+            longitude: _longitude,
+            approximate: _locationApproximate,
+            locating: _locating,
+            onUseLocation: _useMyLocation,
+            onPoint: (point) => setState(() {
+              _latitude = point.latitude;
+              _longitude = point.longitude;
+            }),
+            onApproximate: (value) =>
+                setState(() => _locationApproximate = value),
+            onClear: () => setState(() {
+              _latitude = null;
+              _longitude = null;
+              _locationApproximate = false;
+            }),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -599,74 +648,177 @@ class _TagStatusSelectorState extends State<_TagStatusSelector> {
   }
 }
 
-class _MapPreview extends StatefulWidget {
+class _MapPreview extends StatelessWidget {
+  static const LatLng _defaultCenter = LatLng(36.7538, 3.0588);
+
+  final double? latitude;
+  final double? longitude;
+  final bool approximate;
+  final bool locating;
   final VoidCallback onUseLocation;
-  const _MapPreview({required this.onUseLocation});
+  final ValueChanged<LatLng> onPoint;
+  final ValueChanged<bool> onApproximate;
+  final VoidCallback onClear;
 
-  @override
-  State<_MapPreview> createState() => _MapPreviewState();
-}
+  const _MapPreview({
+    required this.latitude,
+    required this.longitude,
+    required this.approximate,
+    required this.locating,
+    required this.onUseLocation,
+    required this.onPoint,
+    required this.onApproximate,
+    required this.onClear,
+  });
 
-class _MapPreviewState extends State<_MapPreview> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 108,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFD7EDF5), Color(0xFFEAF6FB), Color(0xFFD9ECFF)],
+    final hasPin = latitude != null && longitude != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          height: 200,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: FoundlyMap(
+                  latitude: latitude ?? _defaultCenter.latitude,
+                  longitude: longitude ?? _defaultCenter.longitude,
+                  height: 200,
+                  zoom: hasPin ? (approximate ? 14 : 16) : 13,
+                  radiusMeters: approximate && hasPin ? 300 : null,
+                  showMarker: hasPin,
+                  interactive: true,
+                  onTap: onPoint,
+                  borderRadius: BorderRadius.zero,
+                ),
+              ),
+              PositionedDirectional(
+                start: 10,
+                top: 10,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      hasPin
+                          ? S.t('post_map_tap_hint')
+                          : S.t('post_map_empty'),
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: FoundlyColors.midnight,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (hasPin)
+                PositionedDirectional(
+                  start: 6,
+                  bottom: 6,
+                  child: IconButton(
+                    onPressed: onClear,
+                    icon: const Icon(Icons.close, size: 16),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: FoundlyColors.danger,
+                      minimumSize: const Size(28, 28),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+              PositionedDirectional(
+                top: 10,
+                end: 10,
+                child: TextButton.icon(
+                  onPressed: locating ? null : onUseLocation,
+                  icon: locating
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location, size: 15),
+                  label: Text(
+                    S.t('post_use_location'),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: FoundlyColors.electric,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(0, 32),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      child: Stack(
-        children: [
-          PositionedDirectional(
-            start: 24,
-            top: 20,
-            child: Container(
-              width: 54,
-              height: 30,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(6),
-              ),
+        if (hasPin) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 6, 4),
+            decoration: BoxDecoration(
+              color: FoundlyColors.mist,
+              borderRadius: BorderRadius.circular(14),
             ),
-          ),
-          const Center(
-            child: Icon(
-              Icons.location_on,
-              color: FoundlyColors.electric,
-              size: 34,
-            ),
-          ),
-          PositionedDirectional(
-            top: 10,
-            end: 10,
-            child: TextButton.icon(
-              onPressed: widget.onUseLocation,
-              icon: const Icon(Icons.my_location, size: 15),
-              label: Text(
-                S.t('post_use_location'),
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.blur_on,
+                  size: 18,
+                  color: FoundlyColors.electric,
                 ),
-              ),
-              style: TextButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: FoundlyColors.electric,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(0, 32),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.t('post_approximate'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: FoundlyColors.midnight,
+                        ),
+                      ),
+                      Text(
+                        S.t('post_approximate_sub'),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: FoundlyColors.mutedText,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                Switch(
+                  value: approximate,
+                  onChanged: onApproximate,
+                  activeThumbColor: FoundlyColors.electric,
+                ),
+              ],
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }

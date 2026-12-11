@@ -84,6 +84,9 @@ class CommunityService extends ChangeNotifier {
       category: PostCategory.fromKey(d["category"] as String?),
       lastSeenText: d["lastSeenText"] as String?,
       lastSeenAt: _toDate(d["lastSeenAt"]),
+      latitude: _latitude(d["location"], d["latitude"]),
+      longitude: _longitude(d["location"], d["longitude"]),
+      locationApproximate: d["locationApproximate"] == true,
       status: PostStatus.fromKey(d["status"] as String?),
       seenCount: (d["seenCount"] as num?)?.toInt() ?? 0,
       photos: const <Uint8List>[],
@@ -98,6 +101,16 @@ class CommunityService extends ChangeNotifier {
     if (v is Timestamp) return v.toDate();
     if (v is DateTime) return v;
     return null;
+  }
+
+  static double? _latitude(Object? point, Object? fallback) {
+    if (point is GeoPoint) return point.latitude;
+    return (fallback as num?)?.toDouble();
+  }
+
+  static double? _longitude(Object? point, Object? fallback) {
+    if (point is GeoPoint) return point.longitude;
+    return (fallback as num?)?.toDouble();
   }
 
   static List<String> _stringList(Object? value) {
@@ -137,6 +150,9 @@ class CommunityService extends ChangeNotifier {
     required PostCategory category,
     String? lastSeenText,
     DateTime? lastSeenAt,
+    double? latitude,
+    double? longitude,
+    bool locationApproximate = false,
     List<Uint8List> photos = const <Uint8List>[],
     String? tagId,
   }) async {
@@ -146,6 +162,9 @@ class CommunityService extends ChangeNotifier {
     final cleanLastSeen = (lastSeenText ?? "").trim().isEmpty
         ? null
         : lastSeenText!.trim();
+    final point = latitude != null && longitude != null
+        ? GeoPoint(latitude, longitude)
+        : null;
 
     final photoPaths = <String>[];
     try {
@@ -172,6 +191,9 @@ class CommunityService extends ChangeNotifier {
       category: category,
       lastSeenText: cleanLastSeen,
       lastSeenAt: lastSeenAt,
+      latitude: latitude,
+      longitude: longitude,
+      locationApproximate: locationApproximate,
       photos: photos,
       photoPaths: photoPaths,
       tagId: tagId,
@@ -188,6 +210,8 @@ class CommunityService extends ChangeNotifier {
         "lastSeenAt": lastSeenAt != null
             ? Timestamp.fromDate(lastSeenAt)
             : null,
+        "location": point,
+        "locationApproximate": locationApproximate,
         "status": PostStatus.active.key,
         "seenCount": 0,
         "tagId": tagId,
@@ -215,12 +239,18 @@ class CommunityService extends ChangeNotifier {
     required PostCategory category,
     String? lastSeenText,
     DateTime? lastSeenAt,
+    double? latitude,
+    double? longitude,
+    bool locationApproximate = false,
     List<Uint8List> photos = const <Uint8List>[],
     List<String> keepPhotoPaths = const <String>[],
     String? tagId,
   }) async {
     await FirebaseBootstrap.ensure();
     final now = DateTime.now();
+    final point = latitude != null && longitude != null
+        ? GeoPoint(latitude, longitude)
+        : null;
 
     final existing = byId(postId);
     final ownerId = existing?.userId ?? AuthService.instance.currentUserId;
@@ -265,6 +295,8 @@ class CommunityService extends ChangeNotifier {
         "lastSeenAt": lastSeenAt != null
             ? Timestamp.fromDate(lastSeenAt)
             : null,
+        "location": point,
+        "locationApproximate": point == null ? false : locationApproximate,
         "tagId": tagId,
         "photoPaths": finalPhotoPaths,
         "updatedAt": Timestamp.fromDate(now),
@@ -291,10 +323,14 @@ class CommunityService extends ChangeNotifier {
         category: category,
         lastSeenText: lastSeenText,
         lastSeenAt: lastSeenAt,
+        latitude: latitude,
+        longitude: longitude,
+        locationApproximate: point == null ? false : locationApproximate,
         photos: photos,
         photoPaths: finalPhotoPaths,
         tagId: tagId,
         clearTag: tagId == null,
+        clearLocation: point == null,
         updatedAt: now,
       );
       notifyListeners();

@@ -1311,6 +1311,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report published'**
   String get post_published;
+
+  /// No description provided for @post_map_empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the last-seen place on the map'**
+  String get post_map_empty;
+
+  /// No description provided for @post_map_tap_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map to move the pin'**
+  String get post_map_tap_hint;
+
+  /// No description provided for @post_approximate.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate area'**
+  String get post_approximate;
+
+  /// No description provided for @post_approximate_sub.
+  ///
+  /// In en, this message translates to:
+  /// **'Also shows a circle around the pin'**
+  String get post_approximate_sub;
+
+  /// No description provided for @scan_location_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Share where you found it?'**
+  String get scan_location_title;
+
+  /// No description provided for @scan_location_sub.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. The owner sees a pin on the map, never your name.'**
+  String get scan_location_sub;
+
+  /// No description provided for @scan_location_share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share my location'**
+  String get scan_location_share;
+
+  /// No description provided for @scan_location_later.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get scan_location_later;
+
+  /// No description provided for @scan_location_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Location shared with the owner.'**
+  String get scan_location_saved;
+
+  /// No description provided for @scan_location_error.
+  ///
+  /// In en, this message translates to:
+  /// **'Location unavailable. You can still continue.'**
+  String get scan_location_error;
+
+  /// No description provided for @chat_directions.
+  ///
+  /// In en, this message translates to:
+  /// **'Directions'**
+  String get chat_directions;
+
+  /// No description provided for @chat_location_shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Location shared'**
+  String get chat_location_shared;
+
+  /// No description provided for @chat_location_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a location?'**
+  String get chat_location_title;
+
+  /// No description provided for @chat_location_body.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the other person in this private chat can see the pin.'**
+  String get chat_location_body;
+
+  /// No description provided for @chat_location_attach.
+  ///
+  /// In en, this message translates to:
+  /// **'Share location'**
+  String get chat_location_attach;
+
+  /// No description provided for @tag_scan_history.
+  ///
+  /// In en, this message translates to:
+  /// **'SCAN HISTORY'**
+  String get tag_scan_history;
+
+  /// No description provided for @tag_scan_history_empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No scans yet. Every QR open will appear here.'**
+  String get tag_scan_history_empty;
+
+  /// No description provided for @tag_scan_location_shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Location shared'**
+  String get tag_scan_location_shared;
+
+  /// No description provided for @tag_scan_location_notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Check notifications for the exact location'**
+  String get tag_scan_location_notifications;
+
+  /// No description provided for @tag_scan_no_location.
+  ///
+  /// In en, this message translates to:
+  /// **'No location shared'**
+  String get tag_scan_no_location;
+
+  /// No description provided for @tag_scan_view_map.
+  ///
+  /// In en, this message translates to:
+  /// **'View map'**
+  String get tag_scan_view_map;
+
+  /// No description provided for @tag_scan_anonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous finder'**
+  String get tag_scan_anonymous;
+
+  /// No description provided for @tag_scan_details.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan details'**
+  String get tag_scan_details;
+
+  /// No description provided for @tag_scan_time.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get tag_scan_time;
+
+  /// No description provided for @tag_scan_device.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get tag_scan_device;
+
+  /// No description provided for @tag_scan_browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
+  String get tag_scan_browser;
+
+  /// No description provided for @tag_scan_os.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get tag_scan_os;
+
+  /// No description provided for @tag_scan_screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen'**
+  String get tag_scan_screen;
+
+  /// No description provided for @tag_scan_language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get tag_scan_language;
+
+  /// No description provided for @tag_scan_timezone.
+  ///
+  /// In en, this message translates to:
+  /// **'Timezone'**
+  String get tag_scan_timezone;
+
+  /// No description provided for @tag_scan_anonymous_id.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous ID'**
+  String get tag_scan_anonymous_id;
+
+  /// No description provided for @tag_scan_unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get tag_scan_unknown;
+
+  /// No description provided for @tag_scan_identity_note.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and email stay hidden until the finder creates a Foundly account.'**
+  String get tag_scan_identity_note;
+
+  /// No description provided for @tag_scan_ip_note.
+  ///
+  /// In en, this message translates to:
+  /// **'IP address is not available inside the app.'**
+  String get tag_scan_ip_note;
+
+  /// No description provided for @chat_attach_photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get chat_attach_photo;
+
+  /// No description provided for @chat_attach_location.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get chat_attach_location;
+
+  /// No description provided for @chat_photo_sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo sent'**
+  String get chat_photo_sent;
+
+  /// No description provided for @common_close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get common_close;
 }
 
 class _AppLocalizationsDelegate

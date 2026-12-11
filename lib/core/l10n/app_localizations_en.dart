@@ -632,4 +632,124 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get post_published => 'Report published';
+
+  @override
+  String get post_map_empty => 'Set the last-seen place on the map';
+
+  @override
+  String get post_map_tap_hint => 'Tap the map to move the pin';
+
+  @override
+  String get post_approximate => 'Approximate area';
+
+  @override
+  String get post_approximate_sub => 'Also shows a circle around the pin';
+
+  @override
+  String get scan_location_title => 'Share where you found it?';
+
+  @override
+  String get scan_location_sub =>
+      'Optional. The owner sees a pin on the map, never your name.';
+
+  @override
+  String get scan_location_share => 'Share my location';
+
+  @override
+  String get scan_location_later => 'Not now';
+
+  @override
+  String get scan_location_saved => 'Location shared with the owner.';
+
+  @override
+  String get scan_location_error =>
+      'Location unavailable. You can still continue.';
+
+  @override
+  String get chat_directions => 'Directions';
+
+  @override
+  String get chat_location_shared => 'Location shared';
+
+  @override
+  String get chat_location_title => 'Share a location?';
+
+  @override
+  String get chat_location_body =>
+      'Only the other person in this private chat can see the pin.';
+
+  @override
+  String get chat_location_attach => 'Share location';
+
+  @override
+  String get tag_scan_history => 'SCAN HISTORY';
+
+  @override
+  String get tag_scan_history_empty =>
+      'No scans yet. Every QR open will appear here.';
+
+  @override
+  String get tag_scan_location_shared => 'Location shared';
+
+  @override
+  String get tag_scan_location_notifications =>
+      'Check notifications for the exact location';
+
+  @override
+  String get tag_scan_no_location => 'No location shared';
+
+  @override
+  String get tag_scan_view_map => 'View map';
+
+  @override
+  String get tag_scan_anonymous => 'Anonymous finder';
+
+  @override
+  String get tag_scan_details => 'Scan details';
+
+  @override
+  String get tag_scan_time => 'Time';
+
+  @override
+  String get tag_scan_device => 'Device';
+
+  @override
+  String get tag_scan_browser => 'Browser';
+
+  @override
+  String get tag_scan_os => 'System';
+
+  @override
+  String get tag_scan_screen => 'Screen';
+
+  @override
+  String get tag_scan_language => 'Language';
+
+  @override
+  String get tag_scan_timezone => 'Timezone';
+
+  @override
+  String get tag_scan_anonymous_id => 'Anonymous ID';
+
+  @override
+  String get tag_scan_unknown => 'Unknown';
+
+  @override
+  String get tag_scan_identity_note =>
+      'Name and email stay hidden until the finder creates a Foundly account.';
+
+  @override
+  String get tag_scan_ip_note => 'IP address is not available inside the app.';
+
+  @override
+  String get chat_attach_photo => 'Photo';
+
+  @override
+  String get chat_attach_location => 'Location';
+
+  @override
+  String get chat_photo_sent => 'Photo sent';
+
+  @override
+  String get common_close => 'Close';
 }

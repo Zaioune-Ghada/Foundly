@@ -22,19 +22,40 @@ class MyTagsScreen extends StatefulWidget {
 }
 
 class _MyTagsScreenState extends State<MyTagsScreen> {
-  late final String _ownerId =
-      AuthService.instance.currentUser?.id ?? 'usr_demo_01';
-  late final TagsCubit _cubit = TagsCubit(_ownerId);
+  String? _ownerId;
+  TagsCubit? _cubit;
+
+  @override
+  void initState() {
+    super.initState();
+    AuthService.instance.addListener(_onAuth);
+    _onAuth();
+  }
+
+  void _onAuth() {
+    // On a web refresh the profile may still be restoring, so wait for the
+    // real uid instead of locking onto the demo id.
+    final uid = AuthService.instance.currentUserId;
+    if (uid == null || uid.isEmpty || uid == _ownerId) return;
+    final old = _cubit;
+    setState(() {
+      _ownerId = uid;
+      _cubit = TagsCubit(uid);
+    });
+    old?.close();
+  }
 
   @override
   void dispose() {
-    _cubit.close();
+    AuthService.instance.removeListener(_onAuth);
+    _cubit?.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = AuthService.instance.currentUser;
+    final cubit = _cubit;
 
     // The drawer needs a non-null user, so fall back to a demo one.
     final drawerUser =
@@ -47,8 +68,15 @@ class _MyTagsScreenState extends State<MyTagsScreen> {
           xp: 0,
         );
 
+    if (cubit == null) {
+      return const Scaffold(
+        backgroundColor: FoundlyColors.ice,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return BlocBuilder<TagsCubit, TagsState>(
-      bloc: _cubit,
+      bloc: cubit,
       builder: (context, state) {
         final tags = state.tags;
 
@@ -137,7 +165,7 @@ class _MyTagsScreenState extends State<MyTagsScreen> {
     );
 
     if (confirmed == true) {
-      await _cubit.deleteTag(tag.id);
+      await _cubit?.deleteTag(tag.id);
     }
   }
 }

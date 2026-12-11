@@ -628,4 +628,123 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get post_published => 'تم نشر البلاغ';
+
+  @override
+  String get post_map_empty => 'حدّد آخر مكان معروف على الخريطة';
+
+  @override
+  String get post_map_tap_hint => 'اضغط على الخريطة لتحريك الدبوس';
+
+  @override
+  String get post_approximate => 'منطقة تقريبية';
+
+  @override
+  String get post_approximate_sub => 'يعرض أيضًا دائرة حول الدبوس';
+
+  @override
+  String get scan_location_title => 'شارك مكان العثور عليه؟';
+
+  @override
+  String get scan_location_sub =>
+      'اختياري. يرى المالك نقطة على الخريطة، ولا يرى اسمك أبدًا.';
+
+  @override
+  String get scan_location_share => 'شارك موقعي';
+
+  @override
+  String get scan_location_later => 'لاحقًا';
+
+  @override
+  String get scan_location_saved => 'تمت مشاركة الموقع مع المالك.';
+
+  @override
+  String get scan_location_error => 'الموقع غير متاح. يمكنك المتابعة.';
+
+  @override
+  String get chat_directions => 'الاتجاهات';
+
+  @override
+  String get chat_location_shared => 'تمت مشاركة الموقع';
+
+  @override
+  String get chat_location_title => 'مشاركة موقع؟';
+
+  @override
+  String get chat_location_body =>
+      'يرى الشخص الآخر في هذه المحادثة الخاصة الدبوس فقط.';
+
+  @override
+  String get chat_location_attach => 'شارك الموقع';
+
+  @override
+  String get tag_scan_history => 'سجل المسح';
+
+  @override
+  String get tag_scan_history_empty =>
+      'لا توجد عمليات مسح بعد. سيظهر كل فتح لرمز QR هنا.';
+
+  @override
+  String get tag_scan_location_shared => 'تمت مشاركة الموقع';
+
+  @override
+  String get tag_scan_location_notifications =>
+      'تحقق من الإشعارات لمعرفة الموقع الدقيق';
+
+  @override
+  String get tag_scan_no_location => 'لم تتم مشاركة الموقع';
+
+  @override
+  String get tag_scan_view_map => 'عرض الخريطة';
+
+  @override
+  String get tag_scan_anonymous => 'شخص مجهول وجد العنصر';
+
+  @override
+  String get tag_scan_details => 'تفاصيل المسح';
+
+  @override
+  String get tag_scan_time => 'الوقت';
+
+  @override
+  String get tag_scan_device => 'الجهاز';
+
+  @override
+  String get tag_scan_browser => 'المتصفح';
+
+  @override
+  String get tag_scan_os => 'النظام';
+
+  @override
+  String get tag_scan_screen => 'الشاشة';
+
+  @override
+  String get tag_scan_language => 'اللغة';
+
+  @override
+  String get tag_scan_timezone => 'المنطقة الزمنية';
+
+  @override
+  String get tag_scan_anonymous_id => 'المعرّف المجهول';
+
+  @override
+  String get tag_scan_unknown => 'غير معروف';
+
+  @override
+  String get tag_scan_identity_note =>
+      'يبقى الاسم والبريد الإلكتروني مخفيين حتى ينشئ الشخص حسابًا على Foundly.';
+
+  @override
+  String get tag_scan_ip_note => 'عنوان IP غير متاح داخل التطبيق.';
+
+  @override
+  String get chat_attach_photo => 'صورة';
+
+  @override
+  String get chat_attach_location => 'الموقع';
+
+  @override
+  String get chat_photo_sent => 'تم إرسال الصورة';
+
+  @override
+  String get common_close => 'إغلاق';
 }

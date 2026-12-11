@@ -1,7 +1,12 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/analytics_service.dart';
+import '../../../core/services/location_service.dart';
+import '../../tags/services/scan_service.dart';
 import '../services/finder_service.dart';
 import '../widgets/finder_item_card.dart';
 import 'found_report_screen.dart';
@@ -27,6 +32,9 @@ class _FinderItemScreenState
   PublicFoundItem? _item;
   bool _loading = true;
   String? _error;
+  String? _scanId;
+  bool _sharingLocation = false;
+  bool _locationShared = false;
 
   static const Color primaryBlue = Color(0xFF2F6BFF);
   static const Color navy = Color(0xFF1B2A49);
@@ -57,6 +65,8 @@ class _FinderItemScreenState
       AnalyticsService.instance.log('finder_portal_opened', {
         'found': item != null,
       });
+
+      if (item != null) unawaited(_recordScan(item));
     } catch (_) {
       if (!mounted) return;
 
@@ -64,6 +74,50 @@ class _FinderItemScreenState
         _loading = false;
         _error = 'Something went wrong. Please try again.';
       });
+    }
+  }
+
+  Future<void> _recordScan(PublicFoundItem item) async {
+    final id = await ScanService.instance.recordScan(
+      tagId: item.tagId,
+      ownerId: item.ownerId,
+      itemName: item.name,
+    );
+    if (!mounted || id == null) return;
+    setState(() => _scanId = id);
+  }
+
+  Future<void> _shareLocation() async {
+    if (_sharingLocation) return;
+    final scanId = _scanId;
+    if (scanId == null) return;
+
+    setState(() => _sharingLocation = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final location = await LocationService.instance.current();
+
+    if (location == null) {
+      if (mounted) setState(() => _sharingLocation = false);
+      messenger.showSnackBar(
+        SnackBar(content: Text(S.t('scan_location_error'))),
+      );
+      return;
+    }
+
+    final saved = await ScanService.instance.attachLocation(
+      scanId,
+      location,
+      tagId: widget.tagId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _sharingLocation = false;
+      _locationShared = saved;
+    });
+    if (saved) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(S.t('scan_location_saved'))),
+      );
     }
   }
 
@@ -217,6 +271,13 @@ class _FinderItemScreenState
 
                           FinderItemCard(item: _item!),
 
+                          if (_item!.allowLocation &&
+                              _scanId != null &&
+                              !_locationShared) ...[
+                            const SizedBox(height: 12),
+                            _locationCard(),
+                          ],
+
                           const SizedBox(height: 16),
 
                           Container(
@@ -318,6 +379,92 @@ class _FinderItemScreenState
                       ),
                     ),
                   ),
+      ),
+    );
+  }
+
+  Widget _locationCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDDE7FF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF1FF),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.near_me_outlined,
+                  color: primaryBlue,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  S.t('scan_location_title'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: navy,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            S.t('scan_location_sub'),
+            style: const TextStyle(
+              color: Colors.black54,
+              height: 1.4,
+              fontSize: 11.5,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => setState(() => _locationShared = true),
+                child: Text(S.t('scan_location_later')),
+              ),
+              const SizedBox(width: 4),
+              ElevatedButton.icon(
+                onPressed: _sharingLocation ? null : _shareLocation,
+                icon: _sharingLocation
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.my_location, size: 16),
+                label: Text(S.t('scan_location_share')),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryBlue,
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

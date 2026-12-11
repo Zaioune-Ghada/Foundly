@@ -16,6 +16,7 @@ class PublicFoundItem {
   final String category;
   final String ownerDisplayName;
   final String ownerId;
+  final bool allowLocation;
 
   const PublicFoundItem({
     required this.tagId,
@@ -25,6 +26,7 @@ class PublicFoundItem {
     required this.category,
     required this.ownerDisplayName,
     this.ownerId = "",
+    this.allowLocation = true,
   });
 }
 
@@ -104,6 +106,7 @@ class FinderService {
       category: (data["category"] ?? "Personal item") as String,
       ownerDisplayName: ownerLabel,
       ownerId: (data["ownerId"] ?? "") as String,
+      allowLocation: (data["allowLocation"] ?? true) as bool,
     );
   }
 
@@ -123,11 +126,18 @@ class FinderService {
 
     final ownerId = (tagSnap.data()?["ownerId"] ?? "") as String;
     final now = Timestamp.fromDate(report.createdAt);
+    final point = report.hasCoordinates
+        ? GeoPoint(report.latitude!, report.longitude!)
+        : null;
 
     await _db.collection("found_reports").add({
       "tagId": docId,
       "ownerId": ownerId,
       "location": report.location,
+      "locationPoint": point,
+      "latitude": report.latitude,
+      "longitude": report.longitude,
+      "accuracy": report.accuracy,
       "message": report.message,
       "createdAt": now,
     });
@@ -151,6 +161,8 @@ class FinderService {
     required PublicFoundItem item,
     String? firstMessage,
     String? location,
+    double? latitude,
+    double? longitude,
   }) {
     return ChatService.instance.createChatFromFoundReport(
       tagId: item.tagId,
@@ -158,6 +170,8 @@ class FinderService {
       ownerId: item.ownerId,
       firstMessage: firstMessage ?? "",
       locationText: location ?? "",
+      latitude: latitude,
+      longitude: longitude,
     );
   }
 }

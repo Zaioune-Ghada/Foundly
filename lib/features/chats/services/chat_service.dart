@@ -8,6 +8,7 @@ import "../../../core/config/app_links.dart";
 import "../../../core/db/local_db.dart";
 import "../../../core/services/analytics_service.dart";
 import "../../../core/services/firebase_bootstrap.dart";
+import "../../../core/services/location_service.dart";
 import "../../../core/services/push_service.dart";
 import "../../notifications/services/notification_service.dart";
 import "../models/chat.dart";
@@ -156,6 +157,7 @@ class ChatService extends ChangeNotifier {
               timestamp: ts is Timestamp ? ts.toDate() : DateTime.now(),
               isMine: (md["senderId"] ?? "") == me,
               isSystem: (md["type"] ?? "text") == "system",
+              photoPath: (md["photoPath"] ?? "") as String,
             );
           }).toList();
           _messages[chatId] = msgs;
@@ -178,6 +180,7 @@ class ChatService extends ChangeNotifier {
         timestamp: ts is DateTime ? ts : DateTime.now(),
         isMine: (md["senderId"] ?? "") == me,
         isSystem: (md["type"] ?? "text") == "system",
+        photoPath: (md["photoPath"] ?? "") as String,
       );
     }).toList()
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -324,6 +327,8 @@ class ChatService extends ChangeNotifier {
     required String ownerId,
     required String firstMessage,
     String locationText = "",
+    double? latitude,
+    double? longitude,
   }) async {
     if (ownerId.isEmpty) {
       throw Exception("This tag has no owner yet.");
@@ -375,6 +380,8 @@ class ChatService extends ChangeNotifier {
       "tagId": tagId,
       "itemName": itemName,
       "locationText": place,
+      if (latitude != null && longitude != null)
+        "locationPoint": GeoPoint(latitude, longitude),
       "scannedAt": FieldValue.serverTimestamp(),
       "lastMessage": text,
       "lastMessageTime": FieldValue.serverTimestamp(),
@@ -432,16 +439,21 @@ class ChatService extends ChangeNotifier {
     String chatId,
     String me,
     String other,
-    String text,
-  ) {
+    String text, {
+    String type = "text",
+    String photoPath = "",
+    String? preview,
+  }) {
+    final summary = preview ?? text;
     batch.set(_chatsRef.doc(chatId).collection("messages").doc(), {
       "senderId": me,
       "text": text,
-      "type": "text",
+      "type": type,
+      if (photoPath.isNotEmpty) "photoPath": photoPath,
       "timestamp": FieldValue.serverTimestamp(),
     });
     batch.update(_chatsRef.doc(chatId), {
-      "lastMessage": text,
+      "lastMessage": summary,
       "lastMessageTime": FieldValue.serverTimestamp(),
       if (other.isNotEmpty) "unread.$other": FieldValue.increment(1),
     });
@@ -453,7 +465,7 @@ class ChatService extends ChangeNotifier {
       NotificationService.payload(
         type: "message",
         title: "New message",
-        body: text,
+        body: summary,
         chatId: chatId,
       ),
     );
@@ -463,7 +475,7 @@ class ChatService extends ChangeNotifier {
   Future<void> sendMessage(String chatId, String text) async {
     final clean = text.trim();
     final me = uid;
-    final chat = getChatById(chatId);
+    final chat = await _chatOrFetch(chatId);
     if (me == null || chat == null || clean.isEmpty) return;
     if (chat.returned) throw Exception("This conversation is closed.");
 
@@ -479,6 +491,49 @@ class ChatService extends ChangeNotifier {
         ),
       );
     }
+  }
+
+  Future<void> sendImage(
+    String chatId,
+    String photoPath, {
+    String caption = "",
+  }) async {
+    final clean = caption.trim();
+    final me = uid;
+    final chat = await _chatOrFetch(chatId);
+    if (me == null || chat == null || photoPath.isEmpty) return;
+    if (chat.returned) throw Exception("This conversation is closed.");
+
+    final preview = clean.isEmpty ? "Photo" : clean;
+    final batch = _db.batch();
+    final notification = _queueMessage(
+      batch,
+      chatId,
+      me,
+      chat.otherUid,
+      clean,
+      type: "image",
+      photoPath: photoPath,
+      preview: preview,
+    );
+    await batch.commit();
+    AnalyticsService.instance.log("chat_photo_sent");
+    if (notification != null) {
+      unawaited(
+        PushService.instance.notify(
+          recipientUid: chat.otherUid,
+          notificationId: notification.id,
+        ),
+      );
+    }
+  }
+
+  Future<Chat?> _chatOrFetch(String chatId) async {
+    final cached = getChatById(chatId);
+    if (cached != null) return cached;
+    final doc = await _chatsRef.doc(chatId).get();
+    if (!doc.exists) return null;
+    return Chat.fromDoc(doc, uid ?? "");
   }
 
   void _queueSystem(WriteBatch batch, String chatId, String text) {
@@ -588,7 +643,7 @@ class ChatService extends ChangeNotifier {
       }
 
       final text = anonymous
-          ? "Return confirmed ✅ Thank you! Install Foundly to earn XP: ${AppLinks.download}"
+          ? "Return confirmed ✅ Install Foundly on iOS via ${AppLinks.ios} or Android via ${AppLinks.apk}, or via ${AppLinks.download}"
           : "Return confirmed ✅ The finder earned $amount XP. Thank you!";
 
       tx.update(chatRef, {
@@ -627,7 +682,7 @@ class ChatService extends ChangeNotifier {
               ? 'The owner confirmed the return of "$item". Install Foundly to earn XP next time.'
               : 'The owner confirmed your return of "$item". Open Foundly to see your XP.',
           chatId: chatId,
-          link: AppLinks.download,
+          link: anonymous ? AppLinks.download : AppLinks.ios,
         ),
       );
     });
@@ -658,6 +713,47 @@ class ChatService extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ contact
+
+  /// Attaches a consent-based GPS pin to the conversation. The pin stays
+  /// inside the private chat and is never shown publicly.
+  Future<void> shareLocation(String chatId, FoundlyLocation location) async {
+    final me = uid;
+    final chat = await _chatOrFetch(chatId);
+    if (me == null || chat == null || chat.otherUid.isEmpty) return;
+    if (chat.returned) throw Exception("This conversation is closed.");
+
+    const text = "A location pin was shared in this conversation.";
+    final batch = _db.batch();
+
+    batch.update(_chatsRef.doc(chatId), {
+      "locationPoint": GeoPoint(location.latitude, location.longitude),
+      "locationText": location.label,
+      "lastMessage": text,
+      "lastMessageTime": FieldValue.serverTimestamp(),
+      "unread.${chat.otherUid}": FieldValue.increment(1),
+    });
+
+    _queueSystem(batch, chatId, text);
+
+    final notification = NotificationService.newDoc(chat.otherUid);
+    batch.set(
+      notification,
+      NotificationService.payload(
+        type: "message",
+        title: "Location shared",
+        body: "A location pin was shared in your conversation about ${chat.itemName}.",
+        chatId: chatId,
+      ),
+    );
+
+    await batch.commit();
+    unawaited(
+      PushService.instance.notify(
+        recipientUid: chat.otherUid,
+        notificationId: notification.id,
+      ),
+    );
+  }
 
   /// Phone goes to chats/{id}/private/{myUid}: only the OTHER participant
   /// can read it (see firestore.rules).

@@ -6,12 +6,16 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/image_service.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/foundly_map.dart';
 import '../../../core/widgets/storage_image.dart';
+import '../../auth/services/auth_service.dart';
 import '../models/tag.dart';
 import '../models/tag_enums.dart';
 import '../services/qr_service.dart';
+import '../services/scan_service.dart';
 import '../services/tag_service.dart';
 import '../widgets/tag_status_pill.dart';
 
@@ -25,6 +29,32 @@ class TagDetailsScreen extends StatefulWidget {
 
 class _TagDetailsScreenState extends State<TagDetailsScreen> {
   bool _savingQr = false;
+  Tag? _fallback;
+
+  @override
+  void initState() {
+    super.initState();
+    AuthService.instance.addListener(_onAuth);
+    _onAuth();
+    // Deep links (scan notifications) can open this screen before the owner's
+    // tag list has streamed in, so resolve the tag directly in that case.
+    if (TagService.instance.byId(widget.tagId) == null) {
+      TagService.instance.fetchById(widget.tagId).then((tag) {
+        if (mounted && tag != null) setState(() => _fallback = tag);
+      });
+    }
+  }
+
+  void _onAuth() {
+    final uid = AuthService.instance.currentUserId;
+    if (uid != null && uid.isNotEmpty) TagService.instance.tagsFor(uid);
+  }
+
+  @override
+  void dispose() {
+    AuthService.instance.removeListener(_onAuth);
+    super.dispose();
+  }
 
   Future<void> _saveQr(Tag tag) async {
     if (_savingQr) return;
@@ -64,7 +94,7 @@ class _TagDetailsScreenState extends State<TagDetailsScreen> {
     return ListenableBuilder(
       listenable: TagService.instance,
       builder: (context, _) {
-        final tag = TagService.instance.byId(widget.tagId);
+        final tag = TagService.instance.byId(widget.tagId) ?? _fallback;
 
         return Scaffold(
           backgroundColor: FoundlyColors.ice,
@@ -99,6 +129,8 @@ class _TagDetailsScreenState extends State<TagDetailsScreen> {
                     _StatusSelector(tag: tag),
                     const SizedBox(height: 14),
                     _LastScanCard(tag: tag),
+                    const SizedBox(height: 14),
+                    _ScanHistoryCard(tag: tag),
                     const SizedBox(height: 14),
                     OutlinedButton.icon(
                       onPressed: () {
@@ -488,4 +520,306 @@ class _LastScanCardState extends State<_LastScanCard> {
     final base = '${scan.day}/${scan.month} $hh:$mm';
     return place == null || place.isEmpty ? base : '$base · $place';
   }
+}
+
+class _ScanHistoryCard extends StatefulWidget {
+  final Tag tag;
+  const _ScanHistoryCard({required this.tag});
+
+  @override
+  State<_ScanHistoryCard> createState() => _ScanHistoryCardState();
+}
+
+class _ScanHistoryCardState extends State<_ScanHistoryCard> {
+  late final Stream<List<ItemScan>> _stream =
+      ScanService.instance.streamForOwner(widget.tag.id);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: FoundlyColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: FoundlyColors.mist,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.history,
+                  color: FoundlyColors.electric,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                S.t('tag_scan_history'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: FoundlyColors.midnight,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          StreamBuilder<List<ItemScan>>(
+            stream: _stream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                );
+              }
+              final scans = snapshot.data ?? const <ItemScan>[];
+              if (scans.isEmpty) {
+                return Text(
+                  S.t('tag_scan_history_empty'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: FoundlyColors.mutedText,
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final scan in scans) _row(scan),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(ItemScan scan) {
+    final when = scan.createdAt;
+    final time = when == null
+        ? '—'
+        : '${when.day}/${when.month} '
+              '${when.hour.toString().padLeft(2, '0')}:'
+              '${when.minute.toString().padLeft(2, '0')}';
+    final device = scan.platform.isEmpty ? '' : ' · ${scan.platform}';
+
+    return InkWell(
+      onTap: () => _showDetails(scan),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                color: FoundlyColors.electric,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$time$device',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: FoundlyColors.midnight,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Icon(
+                        scan.hasLocation
+                            ? Icons.location_on_outlined
+                            : Icons.location_off_outlined,
+                        size: 11,
+                        color: FoundlyColors.mutedText,
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          scan.hasLocation
+                              ? S.t('tag_scan_location_notifications')
+                              : S.t('tag_scan_no_location'),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: FoundlyColors.mutedText,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        S.t('tag_scan_details'),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: FoundlyColors.electric,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showDetails(ItemScan scan) {
+    final when = scan.createdAt;
+    final time = when == null
+        ? S.t('tag_scan_unknown')
+        : '${when.day}/${when.month}/${when.year} '
+              '${when.hour.toString().padLeft(2, '0')}:'
+              '${when.minute.toString().padLeft(2, '0')}';
+
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        title: Text(S.t('tag_scan_details')),
+        content: SizedBox(
+          width: 380,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (scan.hasLocation) ...[
+                  FoundlyMap(
+                    latitude: scan.latitude!,
+                    longitude: scan.longitude!,
+                    height: 200,
+                    zoom: 16,
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          LocationService.instance.openDirections(
+                            scan.latitude!,
+                            scan.longitude!,
+                          ),
+                      icon: const Icon(Icons.directions_outlined, size: 16),
+                      label: Text(S.t('chat_directions')),
+                    ),
+                  ),
+                ],
+                _detailRow(S.t('tag_scan_time'), time),
+                _detailRow(
+                  S.t('tag_scan_device'),
+                  scan.platform.isEmpty
+                      ? S.t('tag_scan_unknown')
+                      : scan.platform,
+                ),
+                if (scan.browser.isNotEmpty)
+                  _detailRow(S.t('tag_scan_browser'), scan.browser),
+                if (scan.os.isNotEmpty)
+                  _detailRow(S.t('tag_scan_os'), scan.os),
+                if (scan.screen.isNotEmpty)
+                  _detailRow(S.t('tag_scan_screen'), scan.screen),
+                _detailRow(
+                  S.t('tag_scan_language'),
+                  scan.language.isEmpty
+                      ? S.t('tag_scan_unknown')
+                      : scan.language,
+                ),
+                _detailRow(
+                  S.t('tag_scan_timezone'),
+                  scan.timezone.isEmpty
+                      ? S.t('tag_scan_unknown')
+                      : scan.timezone,
+                ),
+                if (scan.finderId.isNotEmpty)
+                  _detailRow(
+                    S.t('tag_scan_anonymous_id'),
+                    '#${_shortId(scan.finderId)}',
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  S.t('tag_scan_identity_note'),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    height: 1.4,
+                    color: FoundlyColors.mutedText,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  S.t('tag_scan_ip_note'),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    height: 1.4,
+                    color: FoundlyColors.mutedText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(S.t('common_close')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: FoundlyColors.mutedText,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 11,
+                color: FoundlyColors.midnight,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _shortId(String id) =>
+      id.length <= 8 ? id : id.substring(0, 8);
 }

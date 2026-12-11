@@ -42,6 +42,7 @@ class NotificationService {
     String chatId = '',
     String place = '',
     String link = '',
+    String tagId = '',
   }) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
@@ -59,6 +60,7 @@ class NotificationService {
       'chatId': chatId,
       'place': place,
       'link': link,
+      'tagId': tagId,
       'read': false,
       'createdAt': FieldValue.serverTimestamp(),
     };
@@ -76,6 +78,7 @@ class NotificationService {
     String chatId = '',
     String place = '',
     String link = '',
+    String tagId = '',
   }) async {
     final currentUid = _auth.currentUser?.uid;
 
@@ -91,6 +94,7 @@ class NotificationService {
       'chatId': chatId,
       'place': place,
       'link': link,
+      'tagId': tagId,
       'read': false,
       'createdAt': FieldValue.serverTimestamp(),
     });

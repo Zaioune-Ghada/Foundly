@@ -6,6 +6,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../chats/screens/chat_screen.dart';
+import '../../tags/screens/tag_details_screen.dart';
 import '../cubit/notifications_cubit.dart';
 import '../models/app_notification.dart';
 import '../services/notification_service.dart';
@@ -203,6 +204,13 @@ void _open(BuildContext context, AppNotification n) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => ChatScreen(chatId: n.chatId)),
+    );
+    return;
+  }
+  if (n.tagId.isNotEmpty) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => TagDetailsScreen(tagId: n.tagId)),
     );
     return;
   }

@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/services/analytics_service.dart';
+import '../../../core/services/image_service.dart';
+import '../../../core/services/location_service.dart';
+import '../../../core/services/supabase_storage_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/foundly_map.dart';
 import '../models/chat.dart';
 import '../services/chat_service.dart';
 import '../widgets/message_bubble.dart';
@@ -152,7 +157,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
               _actions(chat),
-              if (!chat.returned) _input(),
+              if (!chat.returned) _input(chat),
             ],
           ),
         );
@@ -333,9 +338,64 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _locationCard(Chat chat) {
+    if (!chat.hasMapLocation) {
+      return Container(
+        height: 130,
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: FoundlyColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                color: FoundlyColors.mist,
+                child: const Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(
+                      Icons.map_outlined,
+                      size: 70,
+                      color: Color(0xFFB6D5F5),
+                    ),
+                    Icon(Icons.location_on, color: blue, size: 40),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    color: blue,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'Approximate location · ${chat.locationText}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, color: navy),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
-      height: 130,
-      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -344,31 +404,45 @@ class _ChatScreenState extends State<ChatScreen> {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: FoundlyColors.mist,
-              child: const Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(Icons.map_outlined, size: 70, color: Color(0xFFB6D5F5)),
-                  Icon(Icons.location_on, color: blue, size: 40),
-                ],
-              ),
-            ),
+          FoundlyMap(
+            latitude: chat.latitude!,
+            longitude: chat.longitude!,
+            height: 140,
+            zoom: 16,
+            borderRadius: BorderRadius.zero,
           ),
           Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(10, 4, 8, 4),
             child: Row(
               children: [
                 const Icon(Icons.location_on_outlined, color: blue, size: 14),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    'Approximate location · ${chat.locationText}',
+                    chat.locationText.isEmpty
+                        ? S.t('chat_location_shared')
+                        : chat.locationText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 10, color: navy),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => LocationService.instance.openDirections(
+                    chat.latitude!,
+                    chat.longitude!,
+                  ),
+                  icon: const Icon(Icons.directions_outlined, size: 14),
+                  label: Text(
+                    S.t('chat_directions'),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: blue,
+                    visualDensity: VisualDensity.compact,
                   ),
                 ),
               ],
@@ -460,7 +534,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _input() {
+  Widget _input(Chat chat) {
     return SafeArea(
       top: false,
       child: Container(
@@ -473,7 +547,7 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             IconButton(
               icon: const Icon(Icons.attach_file, color: Color(0xFF64748B)),
-              onPressed: () => _snack('Attachments will be added later.'),
+              onPressed: () => _openAttachmentSheet(chat),
             ),
             Expanded(
               child: TextField(
@@ -663,6 +737,83 @@ class _ChatScreenState extends State<ChatScreen> {
     await _run(
       () => _service.shareContact(chat.id, value),
       success: 'Contact shared.',
+    );
+  }
+
+  Future<void> _openAttachmentSheet(Chat chat) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_outlined, color: blue),
+              title: Text(S.t('chat_attach_photo')),
+              onTap: () => Navigator.pop(ctx, 'photo'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.location_on_outlined, color: blue),
+              title: Text(S.t('chat_attach_location')),
+              onTap: () => Navigator.pop(ctx, 'location'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == 'photo') {
+      await _attachPhoto();
+    } else if (choice == 'location') {
+      await _attachLocation(chat);
+    }
+  }
+
+  Future<void> _attachPhoto() async {
+    final bytes = await ImageService.pickFromSheet(context);
+    if (bytes == null || !mounted) return;
+    await _run(() async {
+      final path = await SupabaseStorageService.instance.uploadFile(
+        bytes,
+        'chat_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        contentType: 'image/jpeg',
+      );
+      await _service.sendImage(widget.chatId, path);
+    }, success: S.t('chat_photo_sent'));
+  }
+
+  Future<void> _attachLocation(Chat chat) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(S.t('chat_location_title')),
+        content: Text(S.t('chat_location_body')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(S.t('common_cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(S.t('chat_location_attach')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    final location = await LocationService.instance.current();
+    if (!mounted) return;
+    if (location == null) {
+      _snack(S.t('scan_location_error'));
+      return;
+    }
+    await _run(
+      () => _service.shareLocation(chat.id, location),
+      success: S.t('chat_location_shared'),
     );
   }
 
